@@ -6,7 +6,7 @@
 # estación de trabajo (PJ-NIRI-rf-omarchy-workstation):
 #   - Capa 01: Sudoers infalible, Fix Intel i915 (SAGV), /etc/skel, Usuarios
 #              (niri, niri-test, nyxuri, nyxuri-test, nyxuri-legacy, omarchy-test,
-#               guest, sandbox), SDDM Catppuccin Mocha (sin autologin).
+#               guest, sandbox), SDDM tema Rice (fondo fijo, sin autologin).
 #   - Capa 02: Almacenamiento compartido (/z, /zt, /z-drive), Wallpapers,
 #              watchers de permisos y suite declarativa synchub + rclone.
 #   - Capa 03: Paquetes [omarchy-personal] (ravn-*, herdr), Toolchain global
@@ -368,7 +368,7 @@ for vol_u in guest sandbox; do
   fi
 done
 
-# 1.5 SDDM (Catppuccin Mocha y desactivación de autologin.conf)
+# 1.5 SDDM (Tema Rice con fondo fijo y desactivación de autologin.conf)
 if [[ -f /etc/sddm.conf.d/autologin.conf ]]; then
   log_change "[CAMBIO] Moviendo /etc/sddm.conf.d/autologin.conf a /etc/sddm.conf.d-disabled/..."
   CHANGES=$((CHANGES + 1))
@@ -380,28 +380,42 @@ fi
 install_sys_file "/etc/sddm.conf.d/10-theme.conf" "0644" "root:root"
 install_sys_file "/etc/sddm.conf.d/99-omarchy-login.conf" "0644" "root:root"
 
-if [[ ! -d /usr/share/sddm/themes/catppuccin-mocha-mauve ]]; then
-  log_change "[CAMBIO] Instalando tema SDDM catppuccin-mocha-mauve..."
-  CHANGES=$((CHANGES + 1))
-  if [[ "$DRY_RUN" == false ]]; then
-    tmp_sddm="$(mktemp -d)"
-    theme_zip="$tmp_sddm/theme.zip"
-    if curl -sSL "https://github.com/catppuccin/sddm/releases/download/v1.1.2/catppuccin-mocha-mauve-sddm.zip" -o "$theme_zip" 2>/dev/null; then
-      mkdir -p /usr/share/sddm/themes/catppuccin-mocha-mauve
-      unzip -q -o "$theme_zip" -d "$tmp_sddm/extracted"
-      if [[ -d "$tmp_sddm/extracted/catppuccin-mocha-mauve" ]]; then
-        cp -r "$tmp_sddm/extracted/catppuccin-mocha-mauve"/* /usr/share/sddm/themes/catppuccin-mocha-mauve/
-      else
-        cp -r "$tmp_sddm/extracted"/* /usr/share/sddm/themes/catppuccin-mocha-mauve/
+sync_sddm_rice_fonts() {
+  local fonts_dir="/usr/share/sddm/themes/rice/fonts"
+  local w src target
+  for w in Regular Light Medium; do
+    src="$(fc-list : file 2>/dev/null | grep -i -m1 "MapleMono.*${w}\.ttf" | cut -d: -f1 || true)"
+    [[ -n "$src" && -f "$src" ]] || continue
+    target="${fonts_dir}/MapleMono-${w}.ttf"
+    if [[ ! -L "$target" || "$(readlink -f "$target" 2>/dev/null || true)" != "$(readlink -f "$src")" ]]; then
+      log_change "[CAMBIO] Enlazando fuente SDDM Rice: MapleMono-${w}.ttf -> $src"
+      CHANGES=$((CHANGES + 1))
+      if [[ "$DRY_RUN" == false ]]; then
+        mkdir -p "$fonts_dir"
+        ln -sfn "$src" "$target"
+        chmod a+rX "$fonts_dir"
       fi
-    elif git clone --depth 1 https://github.com/catppuccin/sddm.git "$tmp_sddm/sddm" 2>/dev/null; then
-      mkdir -p /usr/share/sddm/themes/catppuccin-mocha-mauve
-      cp -r "$tmp_sddm/sddm/src"/* /usr/share/sddm/themes/catppuccin-mocha-mauve/
     fi
-    rm -rf "$tmp_sddm"
+  done
+}
+
+RICE_SRC="${SYS_ASSETS}/usr/share/sddm/themes/rice"
+RICE_DST="/usr/share/sddm/themes/rice"
+if [[ -d "$RICE_SRC" ]]; then
+  rice_diff="$(rsync -acn --delete --exclude='fonts/' "$RICE_SRC/" "$RICE_DST/" 2>/dev/null | grep -v '/$' || true)"
+  if [[ ! -d "$RICE_DST" || -n "$rice_diff" ]]; then
+    log_change "[CAMBIO] Sincronizando tema SDDM Rice (fondo fijo + shaders) en $RICE_DST..."
+    CHANGES=$((CHANGES + 1))
+    if [[ "$DRY_RUN" == false ]]; then
+      mkdir -p "$RICE_DST"
+      rsync -a --delete --exclude='fonts/' "$RICE_SRC/" "$RICE_DST/"
+      chown -R root:root "$RICE_DST"
+      chmod -R a+rX "$RICE_DST"
+    fi
+  else
+    log_ok "[✓] ya el tema SDDM Rice está sincronizado en $RICE_DST."
   fi
-else
-  log_ok "[✓] ya el tema SDDM catppuccin-mocha-mauve está instalado."
+  sync_sddm_rice_fonts
 fi
 
 # Garantizar grupos multimedia, hardware y adbusers para el usuario admin
@@ -995,14 +1009,17 @@ if [[ -f /usr/local/share/wayland-sessions/omarchy.desktop && ! -e /usr/share/wa
   run ln -sfn /usr/local/share/wayland-sessions/omarchy.desktop /usr/share/wayland-sessions/omarchy.desktop
 fi
 
-# Configurar SDDM como Display Manager por defecto (compatible con HyDE, Niri, Clavis, Nyxuri y Omarchy)
-if ! systemctl is-enabled sddm.service >/dev/null 2>&1; then
-  log_change "[CAMBIO] Habilitando SDDM como Display Manager por defecto..."
+# Asegurar enlaces de fuentes MapleMono para SDDM Rice (tras instalación de tipografías en Capa 03)
+sync_sddm_rice_fonts
+
+# Configurar SDDM (tema Rice) como Display Manager por defecto (compatible con HyDE, Niri, Clavis, Nyxuri y Omarchy)
+if ! systemctl is-enabled sddm.service >/dev/null 2>&1 || systemctl is-enabled greetd.service >/dev/null 2>&1; then
+  log_change "[CAMBIO] Habilitando SDDM (tema Rice) como Display Manager por defecto..."
   CHANGES=$((CHANGES + 1))
   run systemctl disable greetd.service || true
   run systemctl enable --force sddm.service || true
 else
-  log_ok "[✓] ya SDDM está habilitado como Display Manager por defecto."
+  log_ok "[✓] ya SDDM (tema Rice) está habilitado como Display Manager por defecto."
 fi
 
 # 4.6 Despliegue Unificado de Dotfiles vía Chezmoi (Single Source of Truth)
