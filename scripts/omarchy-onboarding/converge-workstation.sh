@@ -216,7 +216,7 @@ if ! getent group adbusers >/dev/null 2>&1; then
   run groupadd -f adbusers
 fi
 
-WORKSTATION_USERS=("niri" "niri-classic" "niri-upstream" "niri-test" "nyxuri" "nyxuri-test" "nyxuri-legacy" "omarchy-test" "hyde")
+WORKSTATION_USERS=("niri" "niri-classic" "niri-upstream" "niri-test" "nyxuri" "nyxuri-test" "nyxuri-legacy" "omarchy-test" "hyde" "alexsh")
 REQ_GROUPS="wheel,audio,input,video,kvm,storage,render,adbusers"
 
 # Selección interactiva y gestión de contraseñas de usuarios de la estación
@@ -1274,6 +1274,150 @@ main()
     if [[ ! -e "$leg_home/Pictures/Wallpapers/video" ]]; then
       run ln -sfn /z/wallpaper-collection/video "$leg_home/Pictures/Wallpapers/video"
       run chown -h "nyxuri-legacy:nyxuri-legacy" "$leg_home/Pictures/Wallpapers/video"
+    fi
+  fi
+fi
+
+# 4.7 Perfil aislado 'alexsh' (seguimiento upstream de alexsh-coder/quickshell-dots sobre Hyprland)
+if id alexsh >/dev/null 2>&1; then
+  alex_home="$(getent passwd alexsh | cut -d: -f6)"
+  alex_repo="$alex_home/dotfiles"
+
+  # Dependencias de runtime para quickshell-dots (solo instala las faltantes)
+  alex_pkgs=(awww cava playerctl matugen kconfig cliphist socat python-numpy python-pillow python-gobject at-spi2-core hypridle hyprlock hyprsunset hyprpolkitagent hyprpicker)
+  alex_missing=()
+  for apkg in "${alex_pkgs[@]}"; do
+    pacman -Q "$apkg" >/dev/null 2>&1 || alex_missing+=("$apkg")
+  done
+  if [[ ${#alex_missing[@]} -gt 0 ]]; then
+    log_change "[CAMBIO] Instalando dependencias faltantes para perfil 'alexsh': ${alex_missing[*]}..."
+    CHANGES=$((CHANGES + 1))
+    if [[ "$DRY_RUN" == false ]]; then
+      pacman -S --needed --noconfirm "${alex_missing[@]}" || true
+    fi
+  else
+    log_ok "[✓] ya las dependencias de runtime para 'alexsh' están instaladas."
+  fi
+
+  # Clonar fork personal con remoto upstream de alexsh-coder (sin push a upstream)
+  if [[ ! -d "$alex_repo/.git" ]]; then
+    log_change "[CAMBIO] Clonando robert-flo/quickshell-dots en $alex_repo..."
+    CHANGES=$((CHANGES + 1))
+    if [[ "$DRY_RUN" == false ]]; then
+      sudo -u alexsh git clone https://github.com/robert-flo/quickshell-dots.git "$alex_repo"
+      sudo -u alexsh git -C "$alex_repo" remote add upstream https://github.com/alexsh-coder/quickshell-dots.git
+      sudo -u alexsh git -C "$alex_repo" remote set-url --push upstream DISABLE
+    fi
+  else
+    if ! sudo -u alexsh git -C "$alex_repo" remote get-url upstream >/dev/null 2>&1; then
+      log_change "[CAMBIO] Configurando remoto upstream (alexsh-coder/quickshell-dots) en $alex_repo..."
+      CHANGES=$((CHANGES + 1))
+      if [[ "$DRY_RUN" == false ]]; then
+        sudo -u alexsh git -C "$alex_repo" remote add upstream https://github.com/alexsh-coder/quickshell-dots.git
+        sudo -u alexsh git -C "$alex_repo" remote set-url --push upstream DISABLE
+      fi
+    else
+      log_ok "[✓] ya $alex_repo existe con remoto upstream configurado."
+    fi
+  fi
+
+  # Enlaces simbólicos canónicos de quickshell-dots y hardware.lua
+  if [[ -d "$alex_repo" ]]; then
+    alex_links=(
+      ".config/hypr:.config/hypr"
+      ".config/quickshell:.config/quickshell"
+      ".config/fastfetch:.config/fastfetch"
+      ".config/kitty:.config/kitty"
+      ".config/starship.toml:.config/starship.toml"
+      ".config/spotify-launcher.conf:.config/spotify-launcher.conf"
+      ".local/share/applications/spotify-launcher.desktop:.local/share/applications/spotify-launcher.desktop"
+      ".local/share/icons/Suru++-Extra:.local/share/icons/Suru++-Extra"
+      ".local/bin/pixfetch:.local/bin/pixfetch"
+      ".local/bin/reddit-prep:.local/bin/reddit-prep"
+      ".bashrc:.bashrc"
+    )
+    alex_links_changed=false
+    for pair in "${alex_links[@]}"; do
+      src_rel="${pair%%:*}"
+      dst_rel="${pair#*:}"
+      src_abs="$alex_repo/$src_rel"
+      dst_abs="$alex_home/$dst_rel"
+      [[ -e "$src_abs" ]] || continue
+      if [[ ! -L "$dst_abs" || "$(readlink "$dst_abs" 2>/dev/null || true)" != "$src_abs" ]]; then
+        alex_links_changed=true
+        log_change "[CAMBIO] Enlazando $dst_abs -> $src_abs..."
+        CHANGES=$((CHANGES + 1))
+        if [[ "$DRY_RUN" == false ]]; then
+          sudo -u alexsh mkdir -p "$(dirname "$dst_abs")"
+          if [[ -e "$dst_abs" && ! -L "$dst_abs" ]]; then
+            rm -rf "$dst_abs"
+          fi
+          sudo -u alexsh ln -sfn "$src_abs" "$dst_abs"
+        fi
+      fi
+    done
+    if [[ "$alex_links_changed" == false ]]; then
+      log_ok "[✓] ya los enlaces simbólicos de 'alexsh' están configurados."
+    fi
+
+    # Sembrar hardware.lua (ignorado por git) si falta
+    if [[ -f "$alex_repo/.config/hypr/hardware.lua.example" && ! -f "$alex_repo/.config/hypr/hardware.lua" ]]; then
+      log_change "[CAMBIO] Sembrando hardware.lua para 'alexsh'..."
+      CHANGES=$((CHANGES + 1))
+      if [[ "$DRY_RUN" == false ]]; then
+        sudo -u alexsh cp "$alex_repo/.config/hypr/hardware.lua.example" "$alex_repo/.config/hypr/hardware.lua"
+      fi
+    fi
+
+    # Tema de iconos Suru++-Asprómauros requerido por quickshell-dots
+    if [[ ! -d "$alex_home/.local/share/icons/Suru++-Asprómauros" ]]; then
+      log_change "[CAMBIO] Instalando tema de iconos Suru++-Asprómauros para 'alexsh'..."
+      CHANGES=$((CHANGES + 1))
+      if [[ "$DRY_RUN" == false ]]; then
+        tmp_suru="$(mktemp -d)"
+        if git clone --depth 1 https://github.com/gusbemacbe/suru-plus-aspromauros "$tmp_suru/suru" 2>/dev/null; then
+          sudo -u alexsh mkdir -p "$alex_home/.local/share/icons"
+          cp -r "$tmp_suru/suru/Suru++-Asprómauros" "$alex_home/.local/share/icons/"
+          chown -R alexsh:alexsh "$alex_home/.local/share/icons/Suru++-Asprómauros"
+        fi
+        rm -rf "$tmp_suru"
+      fi
+    else
+      log_ok "[✓] ya Suru++-Asprómauros está instalado para 'alexsh'."
+    fi
+
+    # Vincular wallpapers curados (imágenes y videos) desde /z/wallpaper-collection/backlog2
+    if [[ -d /z/wallpaper-collection/backlog2 ]]; then
+      alex_wp_changed=false
+      for img_tab in Anime "B&W" Invertible; do
+        if [[ -d "/z/wallpaper-collection/backlog2/$img_tab" ]]; then
+          dst_tab="$alex_home/Pictures/Wallpapers/$img_tab"
+          if [[ ! -L "$dst_tab" || "$(readlink "$dst_tab" 2>/dev/null || true)" != "/z/wallpaper-collection/backlog2/$img_tab" ]]; then
+            alex_wp_changed=true
+            CHANGES=$((CHANGES + 1))
+            if [[ "$DRY_RUN" == false ]]; then
+              sudo -u alexsh mkdir -p "$alex_home/Pictures/Wallpapers"
+              sudo -u alexsh ln -sfn "/z/wallpaper-collection/backlog2/$img_tab" "$dst_tab"
+            fi
+          fi
+        fi
+      done
+      if [[ -d /z/wallpaper-collection/backlog2/Animated ]]; then
+        dst_vid="$alex_home/Videos/Wallpapers/Animated"
+        if [[ ! -L "$dst_vid" || "$(readlink "$dst_vid" 2>/dev/null || true)" != "/z/wallpaper-collection/backlog2/Animated" ]]; then
+          alex_wp_changed=true
+          CHANGES=$((CHANGES + 1))
+          if [[ "$DRY_RUN" == false ]]; then
+            sudo -u alexsh mkdir -p "$alex_home/Videos/Wallpapers"
+            sudo -u alexsh ln -sfn /z/wallpaper-collection/backlog2/Animated "$dst_vid"
+          fi
+        fi
+      fi
+      if [[ "$alex_wp_changed" == true ]]; then
+        log_change "[CAMBIO] Wallpapers de quickshell-dots vinculados desde /z/wallpaper-collection/backlog2 para 'alexsh'."
+      else
+        log_ok "[✓] ya los wallpapers de 'alexsh' están vinculados."
+      fi
     fi
   fi
 fi
