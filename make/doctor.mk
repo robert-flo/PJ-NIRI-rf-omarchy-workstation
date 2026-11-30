@@ -33,7 +33,7 @@ endif
 	@printf "  ANDROID_HOME: %s\n" "$${ANDROID_HOME:-/opt/android-sdk}"
 	$(call doctor_step,5,Verificando Integridad de Sudoers y Permisos /z)
 	@sudo visudo -c >/dev/null 2>&1 && printf "  $(GREEN)[✓] Sudoers: Sintaxis íntegra (visudo -c OK)$(NC)\n" || printf "  $(RED)[✗] Error en sintaxis de sudoers$(NC)\n"
-	@getfacl /z 2>/dev/null | grep -q "default:group:wheel:rwx" && printf "  $(GREEN)[✓] Directorio /z: ACLs 2775 y herencia wheel activas$(NC)\n" || printf "  $(YELLOW)[!] ACLs de /z incompletas$(NC)\n"
+	@getfacl /z 2>/dev/null | grep -q "default:group:wheel:rwx" && printf "  $(GREEN)[✓] Directorio /z: ACLs 2770 y herencia wheel activas$(NC)\n" || printf "  $(YELLOW)[!] ACLs de /z incompletas$(NC)\n"
 	$(call doctor_step,6,Verificando Dotfiles y Manifiesto de Paquetes SSoT (Chezmoi))
 	@[[ -d /z/rf-dotfiles/.git ]] && printf "  $(GREEN)[✓] Repositorio central /z/rf-dotfiles: ACTIVO (%s)$(NC)\n" "$$(git -C /z/rf-dotfiles branch --show-current)" || printf "  $(RED)[✗] /z/rf-dotfiles no existe o no es repositorio git$(NC)\n"
 	@[[ -f /z/rf-dotfiles/.chezmoidata/packages.json ]] && printf "  $(GREEN)[✓] Manifiesto SSoT de paquetes: PRESENTE (%s paquetes oficiales)$(NC)\n" "$$(jq '.packages.official | length' /z/rf-dotfiles/.chezmoidata/packages.json)" || printf "  $(RED)[✗] Manifiesto .chezmoidata/packages.json no encontrado$(NC)\n"

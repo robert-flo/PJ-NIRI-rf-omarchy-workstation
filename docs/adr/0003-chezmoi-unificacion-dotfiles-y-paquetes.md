@@ -55,7 +55,7 @@ Se acuerdan e implementan de forma vinculante las siguientes directivas:
 
 Se consolida toda la configuración de dotfiles en un único repositorio Git:
 - **URL remota:** `https://github.com/robert-flo/rf-dotfiles.git` (rama canónica `master`).
-- **Ubicación central multiusuario:** `/z/rf-dotfiles` con permisos `2775`, propietario `root:wheel` y ACLs con herencia para que todos los usuarios del sistema puedan leer y aplicar los dotfiles sin duplicar almacenamiento.
+- **Ubicación central multiusuario:** `/z/rf-dotfiles` con permisos `2770`, propietario `root:wheel` y ACLs con herencia para que todos los usuarios del grupo `wheel` puedan leer y aplicar los dotfiles sin duplicar almacenamiento.
 
 ### 3.2. Segregación Elegante de Perfiles vía `.chezmoiignore.tmpl`
 

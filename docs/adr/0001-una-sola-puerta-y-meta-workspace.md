@@ -84,7 +84,7 @@ Por decisión expresa de Roberto, se valida una única excepción a la regla gen
 * **Empaquetado diferido:** El empaquetado formal del script para ser instalado bajo `/usr/local/bin/` mediante pacman queda delegado a los tickets #18-#20.
 * **Cero escrituras descontroladas:** Fuera de pacman, el onboarding no realiza ninguna nueva escritura sobre `/`, limitándose exclusivamente a las operaciones operativas preexistentes:
   1. Configuración del sistema de git: `safe.directory` en `git config --system`: se comprueba con `--get-all` y solo se añade la entrada si falta; si hay duplicados, se deduplica (`--unset-all` y se vuelven a añadir las entradas únicas). Así una segunda corrida no cambia nada.
-  2. Ajuste de permisos SGID `2775`, grupo `wheel` y ACLs por defecto bajo `/z/`.
+  2. Ajuste de permisos SGID `2770`, grupo `wheel` y ACLs por defecto bajo `/z/`.
   3. Creación de los enlaces simbólicos de retrocompatibilidad en `/z/`.
 * **Convergencia absoluta:** El onboarding es rigurosamente idempotente: ejecutarlo dos veces consecutivas en la misma máquina no altera nada la segunda vez, convergiendo siempre al mismo estado deseado sin efectos secundarios.
 
