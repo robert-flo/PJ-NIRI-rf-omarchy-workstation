@@ -18,7 +18,7 @@
 #
 # Principio innegociable:
 #   Los repositorios compartidos de desarrollo se alojan exclusivamente en /z/
-#   con permisos 2775 (setgid wheel) y ACLs para herencia multiusuario.
+#   con permisos 2770 (setgid wheel) y ACLs para herencia multiusuario.
 # ==============================================================================
 
 set -euo pipefail
@@ -313,7 +313,7 @@ if [[ -z "$ROLE" ]]; then
   echo "       vía 'omarchy dev link' y un update desatendido pisaría el código en vivo;"
   echo "       actualizá a mano con 'omarchy update' cuando el árbol esté limpio."
   echo "     - Blinda pacman con IgnorePkg = omarchy-dev omarchy-settings-dev"
-  echo "     - Aloja workspace unificado en /z/pj-omarchy (2775 wheel) y corre 'dev link'"
+  echo "     - Aloja workspace unificado en /z/pj-omarchy (2770 wheel) y corre 'dev link'"
   echo "     - Habilita repositorio [omarchy-personal] firmado"
   echo ""
   echo "  2) HIJA (Máquina Cliente / Producción)"
@@ -532,7 +532,7 @@ if [[ ! -d "$ZROOT" ]]; then
   CHANGES=$((CHANGES + 1))
   run mkdir -p "$ZROOT"
   run chown root:wheel "$ZROOT"
-  run chmod 2775 "$ZROOT"
+  run chmod 2770 "$ZROOT"
   run setfacl -m g:wheel:rwx "$ZROOT"
   run setfacl -d -m g:wheel:rwx "$ZROOT"
 else
@@ -546,12 +546,12 @@ else
   fi
 
   z_mode="$(stat -c '%a' "$ZROOT" 2>/dev/null || true)"
-  if [[ "$z_mode" == "2770" || "$z_mode" == "2775" ]]; then
+  if [[ "$z_mode" == "2770" ]]; then
     log_ok "[✓] ya los permisos de $ZROOT son válidos ($z_mode)."
   else
-    log_change "[CAMBIO] Ajustando permisos de $ZROOT a 2775 (actual: $z_mode)..."
+    log_change "[CAMBIO] Ajustando permisos de $ZROOT a 2770 (actual: $z_mode)..."
     CHANGES=$((CHANGES + 1))
-    run chmod 2775 "$ZROOT"
+    run chmod 2770 "$ZROOT"
   fi
 
   z_acls="$(getfacl -p "$ZROOT" 2>/dev/null || true)"

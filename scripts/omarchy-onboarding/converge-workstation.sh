@@ -441,9 +441,9 @@ echo ""
 log_info "=== [Capa 02] Almacenamiento Compartido (/z, /zt, /z-drive), Wallpapers y synchub ==="
 
 SHARED_DIRS=(
-  "/z:2775"
-  "/z/nvims:2775"
-  "/z/wallpaper-collection:2775"
+  "/z:2770"
+  "/z/nvims:2770"
+  "/z/wallpaper-collection:2770"
   "/z/android-projects:2770"
   "/z-home-repos:2770"
   "/zt:2770"
@@ -703,7 +703,7 @@ log_info "=== [Capa 04] Entornos de Escritorio: Niri Edge, key-cli, Clavis y Nyx
 if [[ ! -d "$BUILD_DIR" ]]; then
   log_change "[CAMBIO] Creando directorio de compilación $BUILD_DIR..."
   CHANGES=$((CHANGES + 1))
-  run install -d -o "$INVOKING_USER" -g wheel -m 2775 "$BUILD_DIR"
+  run install -d -o "$INVOKING_USER" -g wheel -m 2770 "$BUILD_DIR"
 fi
 if ! git -C / config --system --get-all safe.directory 2>/dev/null | grep -qxF "${BUILD_DIR}/*"; then
   run git -C / config --system --add safe.directory "${BUILD_DIR}/*"

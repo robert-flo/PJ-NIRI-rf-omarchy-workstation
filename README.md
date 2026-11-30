@@ -66,7 +66,7 @@ sudo ./scripts/omarchy-onboarding/onboard-machine.sh --hija --full
 
 **¿Qué ejecuta automáticamente este comando?**
 - **Etapa 0 (Pre-Flight):** Configura `sudo` sin contraseña para tu usuario en `/etc/sudoers.d/04_<usuario>`, instala `/etc/forkhub/repos.d/*.conf`, y audita + sincroniza los **15 forks** contra sus respectivos `upstream` (`forkhub upstream` y `forkhub sync-upstream --all`).
-- **Etapa 1 (Criptografía, `/z` y Pacman):** Crea `/z` (`root:wheel`, `2775` + ACLs), importa y firma la clave GPG `E954119B629B58F6`, y activa el repositorio firmado `[omarchy-personal]`.
+- **Etapa 1 (Criptografía, `/z` y Pacman):** Crea `/z` (`root:wheel`, `2770` + ACLs), importa y firma la clave GPG `E954119B629B58F6`, y activa el repositorio firmado `[omarchy-personal]`.
 - **Etapa 2 (Convergencia de Rol):** En **Modo PADRE**, clona `/z/pj-omarchy`, ejecuta `./pj listo` para inicializar toda la flota (`fo-omarchy`, `fo-omarchy-pkgs`, `rf-omarchy-personal-repo`, `rf-fork-docs`, etc.) y activa el Modo Live (`omarchy dev link`). En **Modo HIJA**, actualiza paquetes y aprovisiona los perfiles de usuario.
 - **Etapa 3 (Verificación):** Comprueba paquetes, base de datos `[omarchy-personal]` y estado del enlace de desarrollo.
 
