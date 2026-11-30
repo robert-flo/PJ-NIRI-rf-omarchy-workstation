@@ -1181,13 +1181,12 @@ for nyx_u in nyxuri nyxuri-test; do
         sudo -u "$nyx_u" -H bash -c '
           mkdir -p "$HOME/.config/noctalia"
           ln -sfn /z/wallpaper-collection "$HOME/.config/noctalia/wallpapers"
-          for unit in niri noctalia kitty fastfetch fish starship theme wallpapers xdg-desktop-portal zed \
-                      fcitx5-rime greeter mango obsidian-theme \
-                      shell.bar shell.desktopcards shell.dock shell.launcher shell.lock \
-                      shell.notifications shell.regionselector shell.session shell.settings shell.sidebars shell.wallpaper; do
+          # Solo unidades vanilla de upstream (`nyxuri install full`); las
+          # opcionales (greeter/mango/obsidian-theme/shell.*) se activan a mano.
+          for unit in niri noctalia kitty fastfetch fish starship theme wallpapers \
+                      xdg-desktop-portal zed fcitx5-rime; do
             /usr/local/bin/nyxuri on "$unit" || true
           done
-          /usr/local/bin/nyxuri shell set nyxuri-shell /usr/local/bin/nyxuri-shell || true
           python3 -c "import sys; sys.path.insert(0, \"'"$BUILD_DIR"'/nyxuri\"); from nyxuri.deploy.templates import _phase_render_templates; _phase_render_templates()" || true
         ' || true
       fi
