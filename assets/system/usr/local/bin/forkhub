@@ -1086,7 +1086,7 @@ cmd_update() {
             continue
         fi
 
-        local local_rev remote_rev behind
+        local local_rev remote_rev behind ahead
         local_rev=$(git -C "$repo_dir" rev-parse HEAD 2>/dev/null || echo "")
         remote_rev=$(git -C "$repo_dir" rev-parse "FETCH_HEAD" 2>/dev/null || echo "")
 
@@ -1097,25 +1097,70 @@ cmd_update() {
         fi
 
         behind=$(git -C "$repo_dir" rev-list --count HEAD..FETCH_HEAD 2>/dev/null || echo 0)
+        ahead=$(git -C "$repo_dir" rev-list --count FETCH_HEAD..HEAD 2>/dev/null || echo 0)
 
         if [[ $behind -eq 0 ]]; then
-            log "[✓] $name: El árbol local está adelantado o no hay commits para integrar."
+            log "[✓] $name: El árbol local está adelantado ($ahead commits sin push) o no hay commits para integrar."
             up_to_date_count=$((up_to_date_count + 1))
             continue
         fi
 
         if [[ "$dry_run" == "true" ]]; then
-            log "[SIMULACIÓN] $name: Hay $behind commits nuevos disponibles en $remote/$branch (${remote_rev:0:7})."
+            local plan="fast-forward"
+            [[ $ahead -gt 0 ]] && plan="integración con divergencia ($ahead locales / $behind remotas)"
+            log "[SIMULACIÓN] $name: Hay $behind commits nuevos en $remote/$branch (${remote_rev:0:7}) -> $plan."
             continue
         fi
 
-        log "Actualizando $name ($behind nuevos commits desde $remote/$branch)..."
+        log "Actualizando $name ($behind nuevos commits desde $remote/$branch${ahead:+, $ahead locales})..."
 
-        # Intentar fast-forward limpio
-        if git -C "$repo_dir" merge --ff-only FETCH_HEAD --quiet; then
+        # Nunca integrar sobre un árbol sucio: un reset/rebase podría destruir
+        # trabajo local. --porcelain incluye untracked, que un checkout podría
+        # sobrescribir si el remoto añade los mismos paths.
+        if [[ -n "$(git -C "$repo_dir" status --porcelain 2>/dev/null)" ]]; then
+            log "ERROR: $name tiene el árbol de trabajo modificado; integración cancelada para no perder cambios locales."
+            error_count=$((error_count + 1))
+            notify "⚠️ Forkhub: Árbol sucio en $name" "Hay cambios locales en $repo_dir. Confirma y limpia antes de actualizar." "critical"
+            continue
+        fi
+
+        # ADR 0024 rebasea `personal` sobre el espejo y hace
+        # push --force-with-lease: la historia remota se reescribe en cada sync,
+        # así que el remoto es la única fuente válida. Otras estrategias
+        # conservan los commits locales rebaseándolos. Antes de cualquier
+        # integración se guarda el HEAD previo en un ref de respaldo.
+        local strategy="fast-forward"
+        if [[ $ahead -gt 0 ]]; then
+            if [[ "$sync_strategy" == "adr0024" ]]; then
+                strategy="reset ADR-0024"
+            else
+                strategy="rebase"
+            fi
+        fi
+
+        git -C "$repo_dir" update-ref "refs/forkhub/backup/$name/$(date +%Y%m%d%H%M%S)" "$local_rev" 2>/dev/null || true
+
+        local ok=false
+        case "$strategy" in
+            "fast-forward")
+                git -C "$repo_dir" merge --ff-only FETCH_HEAD --quiet >/dev/null 2>&1 && ok=true
+                ;;
+            "reset ADR-0024")
+                git -C "$repo_dir" reset --hard --quiet FETCH_HEAD >/dev/null 2>&1 && ok=true
+                ;;
+            "rebase")
+                if git -C "$repo_dir" rebase --quiet FETCH_HEAD >/dev/null 2>&1; then
+                    ok=true
+                else
+                    git -C "$repo_dir" rebase --abort >/dev/null 2>&1 || true
+                fi
+                ;;
+        esac
+
+        if [[ "$ok" == true ]]; then
             local new_hash
             new_hash=$(git -C "$repo_dir" rev-parse --short HEAD)
-            log "¡ÉXITO! $name actualizado a $new_hash."
+            log "¡ÉXITO! $name actualizado a $new_hash ($strategy)."
             updated_count=$((updated_count + 1))
 
             # Ejecutar hook post_update si existe
@@ -1126,11 +1171,11 @@ cmd_update() {
                 done || true
             fi
 
-            notify "🚀 Forkhub: $name actualizado" "$behind nuevos commits aplicados con éxito ($new_hash)"
+            notify "🚀 Forkhub: $name actualizado" "$behind nuevos commits integrados ($strategy, $new_hash)"
         else
-            log "ERROR: Falló el fast-forward en $name. La rama tiene modificaciones locales o divergencia."
+            log "ERROR: No se pudo integrar $name ($strategy fallido). Revisa $branch en $repo_dir."
             error_count=$((error_count + 1))
-            notify "⚠️ Forkhub: Error en $name" "No se pudo realizar fast-forward. Revisar divergencias." "critical"
+            notify "⚠️ Forkhub: Error en $name" "No se pudo integrar $remote/$branch ($strategy). Revisa divergencias." "critical"
         fi
     done
 

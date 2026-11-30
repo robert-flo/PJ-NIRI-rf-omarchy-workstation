@@ -26,8 +26,25 @@ echo "================================================================"
 # 1. Actualizar repositorio fuente desde origin (rama personal)
 if [ -d "$NYXURI_DIR" ]; then
     echo ">> [1/3] Actualizando repositorio fuente de Nyxuri..."
-    as_builder "cd '$NYXURI_DIR' && git fetch origin && { git merge --ff-only '@{u}' || echo 'Advertencia: avance rápido no posible; se conserva versión local'; }"
-    
+    # ADR 0024: el workflow `sync-personal-fork` rebasea `personal` sobre el
+    # espejo y hace push --force-with-lease a diario, así que @{u} reescribe
+    # su historia. Un `merge --ff-only` fallaba para siempre y la fuente se
+    # quedaba congelada en versión antigua (igual que le pasaba a forkhub).
+    # El remoto es la única fuente válida: si hay commits locales se descartan
+    # sobre un árbol limpio, guardando antes el HEAD previo en un ref.
+    if [ -n "$(git -C "$NYXURI_DIR" status --porcelain 2>/dev/null)" ]; then
+        echo "   [!] Árbol de $NYXURI_DIR modificado; se conserva la versión local para no perder cambios."
+    else
+        as_builder "cd '$NYXURI_DIR' && git fetch origin && { \
+            if git merge --ff-only '@{u}' --quiet >/dev/null 2>&1; then \
+                echo '   [✓] Fast-forward aplicado'; \
+            else \
+                git update-ref \"refs/forkhub/backup/nyxuri-source/\$(date +%Y%m%d%H%M%S)\" HEAD 2>/dev/null || true; \
+                git reset --hard --quiet '@{u}' >/dev/null 2>&1 && echo '   [✓] Historia reescrita (ADR 0024): alineada con @{u}' || echo '   [!] No se pudo alinear con @{u}'; \
+            fi; \
+        }"
+    fi
+
     # Asegurar enlaces globales de launchers
     install -d /usr/local/bin
     ln -sf "$NYXURI_DIR/nyxuri/launcher.sh" /usr/local/bin/nyxuri
@@ -40,19 +57,22 @@ else
 fi
 
 # 2. Desplegar sincronización de unidades en usuarios de Nyxuri
-echo ">> [2/3] Aplicando sincronización en usuarios de Nyxuri..."
-UNITS="niri noctalia kitty fastfetch fish starship theme wallpapers xdg-desktop-portal zed fcitx5-rime greeter mango obsidian-theme shell.bar shell.desktopcards shell.dock shell.launcher shell.lock shell.notifications shell.regionselector shell.session shell.settings shell.sidebars shell.wallpaper"
+# Solo el conjunto vanilla que instala `nyxuri install full` desde upstream.
+# `greeter`, `mango`, `obsidian-theme` y `shell.*` NO se activan aquí: eran
+# añadidos locales del fork que el post_update reintroducía en cada sync y
+# deshacían la instalación vanilla. Si se desean, se habilitan a mano con
+# `sudo -u <usuario> -H nyxuri on <unidad>`.
+echo ">> [2/3] Aplicando sincronización vanilla en usuarios de Nyxuri..."
+UNITS="niri noctalia kitty fastfetch fish starship theme wallpapers xdg-desktop-portal zed fcitx5-rime"
 for u in nyxuri nyxuri-test; do
     if id "$u" &>/dev/null; then
-        echo "   -> Sincronizando unidades para $u..."
+        echo "   -> Sincronizando unidades vanilla para $u..."
         for unit in $UNITS; do
             sudo -u "$u" -H nyxuri on "$unit" >/dev/null 2>&1 || true
         done
-        # Fijar Nyxuri Shell experimental
-        sudo -u "$u" -H nyxuri shell set nyxuri-shell /usr/local/bin/nyxuri-shell >/dev/null 2>&1 || true
         # Renderizar plantillas de rutas dinámicas (Pictures/Wallpapers, screenshots, GTK CSS)
         sudo -u "$u" -H python3 -c "import sys; sys.path.insert(0, '$NYXURI_DIR'); from nyxuri.deploy.templates import _phase_render_templates; _phase_render_templates()" >/dev/null 2>&1 || true
-        echo "      [✓] Unidades y plantillas de $u actualizadas."
+        echo "      [✓] Unidades vanilla y plantillas de $u actualizadas."
     fi
 done
 
