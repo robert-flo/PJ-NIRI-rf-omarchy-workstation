@@ -21,7 +21,7 @@ date: 2026-11-09
 > * **Fecha:** 2026-11-09.
 > * **Decisor:** Roberto Flores.
 > * **Repositorio Canónico:** [robert-flo/rf-dotfiles](https://github.com/robert-flo/rf-dotfiles) (alojado en `/z/rf-dotfiles`).
-> * **Vault de Referencia:** [[00.0 - Mapa General del Sistema (MOC)|MOC]], [[06.1 - Gestion de Dotfiles con dotbare|06.1 Dotfiles]], [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-test)|06.2 Testbench]], [[docs/adr/0001-una-sola-puerta-y-meta-workspace|ADR 0001]].
+> * **Vault de Referencia:** [[00_0_mapa_general_del_sistema|MOC]], [[06.1 - Gestion de Dotfiles con dotbare|06.1 Dotfiles]], [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-test)|06.2 Testbench]], [[docs/adr/0001-una-sola-puerta-y-meta-workspace|ADR 0001]].
 
 ---
 

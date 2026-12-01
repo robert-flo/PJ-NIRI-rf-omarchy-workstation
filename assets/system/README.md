@@ -13,7 +13,7 @@ date: 2026-10-23
 > [!NOTE]
 > **Navegación:**
 > * Explicación e instalación: [[07.4 - Archivos de Sistema de Referencia (assets-system)|07.4 - Archivos de Sistema de Referencia]]
-> * Volver a: [[00.0 - Mapa General del Sistema (MOC)|00.0 - Mapa General del Sistema (MOC)]]
+> * Volver a: [[00_0_mapa_general_del_sistema|Mapa General del Sistema (MOC)]]
 
 Copias **exactas** de los archivos fuera de `$HOME` que gestiona esta arquitectura. La ruta dentro de esta carpeta es la ruta absoluta de destino (por ejemplo `assets/system/etc/sddm.conf.d/10-theme.conf` $\rightarrow$ `/etc/sddm.conf.d/10-theme.conf`).
 

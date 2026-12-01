@@ -77,7 +77,7 @@ Si abres este repositorio en **Google Antigravity (`agy`)** o **Cursor**, puedes
 - **Para ejecutar el onboarding inicial de la máquina (Modo PADRE):**
   > *"Lee `AGENTS.md` y la nota `01.9`. Ejecuta el onboarding en Modo PADRE con `sudo ./scripts/omarchy-onboarding/onboard-machine.sh --padre` y verifica que quede con 0 cambios pendientes."*
 - **Para desplegar o auditar todas las capas de la estación de trabajo (Capas 01 a 07):**
-  > *"Lee `AGENTS.md` y `00 - MOC y Topologia/00.0 - Mapa General del Sistema (MOC).md`. Audita qué capas de la estación de trabajo faltan por aplicar en esta máquina (usuarios, `/z/nvims`, toolchain, Clavis, Nyxuri, synchub) y aplícalas de forma idempotente."*
+  > *"Lee `AGENTS.md` y `00 - MOC y Topologia/00_0_mapa_general_del_sistema.md`. Audita qué capas de la estación de trabajo faltan por aplicar en esta máquina (usuarios, `/z/nvims`, toolchain, Clavis, Nyxuri, synchub) y aplícalas de forma idempotente."*
 - **Para auditar y sincronizar todos tus forks contra upstream:**
   > *"Ejecuta `./scripts/forkhub/forkhub upstream` y `./scripts/forkhub/forkhub sync-upstream --all` para verificar que toda mi flota de forks esté al día contra upstream."*
 
@@ -89,7 +89,7 @@ Este repositorio está estructurado como una bóveda (*vault*) nativa de **Obsid
 1. Abre **Obsidian**.
 2. Selecciona **Open folder as vault** (Abrir carpeta como bóveda).
 3. Selecciona la carpeta compartida: **`/z/PJ-NIRI-rf-omarchy-workstation`**.
-4. Abre la nota principal: **`00 - MOC y Topologia/00.0 - Mapa General del Sistema (MOC).md`**.
+4. Abre la nota principal: **`00 - MOC y Topologia/00_0_mapa_general_del_sistema.md`**.
 
 ### ⚓ Lanzadores Rápidos a los Hubs de Capa (Obsidian URI)
 
@@ -97,7 +97,7 @@ Si ya tienes la bóveda abierta o agregada en Obsidian, puedes saltar directamen
 
 | Capa Arquitectónica | Hub Central de Capa | Lanzador Rápido Nativo |
 |---|---|---|
-| **Capa 00 — Topología & MOC** | [[00.0 - Mapa General del Sistema (MOC)\|00.0 - Mapa General del Sistema]] | [🚀 Abrir MOC Maestro](obsidian://open?vault=PJ-NIRI-rf-omarchy-workstation&file=00%20-%20MOC%20y%20Topologia%2F00.0%20-%20Mapa%20General%20del%20Sistema%20(MOC)) |
+| **Capa 00 — Topología & MOC** | [[00_0_mapa_general_del_sistema\|00_0 - Mapa General del Sistema]] | [🚀 Abrir MOC Maestro](obsidian://open?vault=PJ-NIRI-rf-omarchy-workstation&file=00%20-%20MOC%20y%20Topologia%2F00_0_mapa_general_del_sistema) |
 | **Capa 01 — Core del Sistema** | [[01.0 - Core del Sistema (MOC)\|01.0 - Core del Sistema (MOC)]] | [🚀 Abrir Capa 01](obsidian://open?vault=PJ-NIRI-rf-omarchy-workstation&file=01%20-%20Core%20del%20Sistema%2F01.0%20-%20Core%20del%20Sistema%20(MOC)) |
 | **Capa 02 — Almacenamiento Compartido** | [[02.0 - Almacenamiento Compartido (MOC)\|02.0 - Almacenamiento Compartido]] | [🚀 Abrir Capa 02](obsidian://open?vault=PJ-NIRI-rf-omarchy-workstation&file=02%20-%20Almacenamiento%20Compartido%2F02.0%20-%20Almacenamiento%20Compartido%20(MOC)) |
 | **Capa 03 — Toolchain Global** | [[03.0 - Toolchain Global y Estacion de Trabajo (MOC)\|03.0 - Toolchain Global]] | [🚀 Abrir Capa 03](obsidian://open?vault=PJ-NIRI-rf-omarchy-workstation&file=03%20-%20Toolchain%20Global%20y%20Estacion%20de%20Trabajo%2F03.0%20-%20Toolchain%20Global%20y%20Estacion%20de%20Trabajo%20(MOC)) |
@@ -113,7 +113,7 @@ Si ya tienes la bóveda abierta o agregada en Obsidian, puedes saltar directamen
 ```text
 PJ-NIRI-rf-omarchy-workstation/
 ├── 00 - MOC y Topologia/
-│   ├── 00.0 - Mapa General del Sistema (MOC).md
+│   ├── 00_0_mapa_general_del_sistema.md
 │   └── 00.1 - Topologia de Usuarios y Perfiles.md
 ├── 01 - Core del Sistema/
 │   ├── 01.1 - Sudo sin Contrasena (Passwordless Sudo).md
