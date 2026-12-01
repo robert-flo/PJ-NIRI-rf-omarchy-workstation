@@ -22,7 +22,7 @@ date: 2026-10-26
 > * **Fecha:** 2026-10-26.
 > * **Decisor:** Roberto Flores.
 > * **Tickets relacionados:** #17 (Una sola fuente de binarios), #18-#20 (Plantillas y empaquetado formal), #32 (Desacople de shared_dir), #40 (Piloto capas).
-> * **Vault de Referencia:** [[00.0 - Mapa General del Sistema (MOC)|Mapa General del Sistema (MOC)]], [[docs/adr/0001-una-sola-puerta-y-meta-workspace|ADR 0001 — Una Sola Puerta y Meta-Workspace]] y [[07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir)|07.6 Estándar de Dúo Repositorios]].
+> * **Vault de Referencia:** [[00_0_mapa_general_del_sistema|Mapa General del Sistema (MOC)]], [[docs/adr/0001-una-sola-puerta-y-meta-workspace|ADR 0001 — Una Sola Puerta y Meta-Workspace]] y [[07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir)|07.6 Estándar de Dúo Repositorios]].
 
 ---
 

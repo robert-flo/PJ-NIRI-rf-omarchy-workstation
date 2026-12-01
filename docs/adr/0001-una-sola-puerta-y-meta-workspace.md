@@ -20,7 +20,7 @@ date: 2026-10-26
 > * **Fecha:** 2026-10-26.
 > * **Decisor:** Roberto Flores.
 > * **Tickets relacionados:** #17 (Una sola fuente de binarios), #18-#20 (Empaquetado formal), #23 (Meta-workspace `/z/pj-omarchy`), #24 (Onboarding convergente), #25 (Consolidación y ADR).
-> * **Vault de Referencia:** [[00.0 - Mapa General del Sistema (MOC)|Mapa General del Sistema (MOC)]] y [[01.9 - Onboarding del Sistema y Repositorio Personal (Modo Padre DEV vs Hija)|01.9 Onboarding de Máquinas]].
+> * **Vault de Referencia:** [[00_0_mapa_general_del_sistema|Mapa General del Sistema (MOC)]] y [[01.9 - Onboarding del Sistema y Repositorio Personal (Modo Padre DEV vs Hija)|01.9 Onboarding de Máquinas]].
 
 ---
 
