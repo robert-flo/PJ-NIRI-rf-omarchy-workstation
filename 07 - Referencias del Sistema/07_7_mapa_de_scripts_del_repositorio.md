@@ -41,7 +41,10 @@ scripts/
 ├── omarchy-onboarding/                       Bootstrap de máquinas (PADRE/HIJA) y convergencia de capas 01-07
 │   ├── README.md                             (30 lín.)
 │   ├── onboard-machine.sh                    (1207 lín.) Onboarding en 4 etapas (sudoers, pacman, forkhub, rol)
-│   ├── converge-workstation.sh               (1508 lín.) Convergencia idempotente de capas 01 a 07
+│   ├── converge-workstation.sh               (1224 lín.) Convergencia idempotente de capas 01 a 07
+│   ├── install-clavis.sh                     (484 lín.)  Instalador modular de Clavis Shell + Niri para el usuario `niri`
+│   ├── install-alexsh.sh                     (475 lín.)  Instalador modular del perfil `alexsh` (`quickshell-dots`)
+│   ├── pkgbuilds/omarchy-hyprland-titlebars-git/PKGBUILD PKGBUILD parcheado para `hyprland-git`
 │   └── ci-idempotencia.sh                    (150 lín.)  Suite de idempotencia e inocuidad (--dry-run)
 │
 ├── forkhub/                                  Gestión declarativa de flota de forks y repos bare
@@ -129,7 +132,7 @@ scripts/
 ```mermaid
 flowchart LR
     subgraph MAKE["Makefile raíz (make/*.mk)"]
-        M_INST["install / install-padre / install-hija"]
+        M_INST["install / install-padre / install-hija / install-clavis / install-alexsh"]
         M_CONV["converge / audit"]
         M_IDEM["test-idempotence"]
         M_SEC["secrets / lock-secrets / test-secrets"]
@@ -314,6 +317,16 @@ Al revisar el código línea por línea saltan a la vista estos solapamientos ac
   - `--non-interactive`, `--batch`, `-y`: ejecución desatendida sin prompts de contraseñas (usa el hash del admin como respaldo).
   - `-h`, `--help`: muestra ayuda.
 - **Variables de entorno:** `BUILD_DIR` (default `/opt/src`), `OMARCHY_PATH` (default `/z/fo-omarchy`), `SUDO_USER`, `USER`, `TMPDIR`.
+
+#### `scripts/omarchy-onboarding/install-clavis.sh`
+- **Qué hace:** Instala y converge de forma idempotente el entorno completo de **Clavis Shell + Niri Edge** enfocado en el usuario `niri` (o `--user <nombre>`): usuario/grupos/sudoers, paquetes repo y AUR sin conflictos (`quickshell`/`quickshell-git`, `mpvpaper`), `/z/rf-dotfiles` y `/z/wallpaper-collection`, compilación e instalación de `niri-edge`, `key-cli`, Clavis Shell (`/usr`), `clavis-fish-theme`, `prompt`, tema MacTahoe + defaults de sistema, `chezmoi apply`, paleta Matugen, `clavis/outputs.kdl`, `gsettings`, servicios de usuario Clavis, `niri-update.timer`, SDDM y definiciones `forkhub` de Clavis.
+- **Quién lo invoca:** `make install-clavis` (`make/install.mk`), `converge-workstation.sh` (Capa 4.1–4.4 con `--embedded`) o manual con `sudo`.
+- **Flags y opciones:** `-n`/`--dry-run`, `--skip-builds`, `--wipe` (recrea `$HOME` limpio para Chezmoi solo sin sesión activa), `--user <nombre>`, `--embedded`, `-h`/`--help`.
+
+#### `scripts/omarchy-onboarding/install-alexsh.sh`
+- **Qué hace:** Instala y converge de forma idempotente el perfil aislado `alexsh` (`robert-flo/quickshell-dots`, rama `personal` — ADR 0024): usuario sin `/etc/skel` (`useradd -M`), paquetes repo/AUR sin conflictos, migración en 2 etapas a `hyprland-git` + `hyprlock-git` + `omarchy-hyprland-titlebars-git`, compilación de `cursorshape.so`, 13 symlinks + `hardware.lua` con `TZ`, iconos `Suru++-Asprómauros`, releases `v1.0` (pixel-art + 1080p/4K), Codex/Claude (`mise` + `extras/ai-config/install.sh`), helper VPN (`vpn-update.timer`), SDDM Rice canónico y `forkhub`.
+- **Quién lo invoca:** `make install-alexsh` (`make/install.mk`), `converge-workstation.sh` (Capa 4.7 con `--embedded`) o manual con `sudo`.
+- **Flags y opciones:** `-n`/`--dry-run`, `--skip-builds`, `--wipe`, `--embedded`, `-h`/`--help`.
 
 #### `scripts/omarchy-onboarding/ci-idempotencia.sh` (~150 líneas)
 - **Qué hace:** Valida idempotencia e inocuidad de `onboard-machine.sh --dry-run`. Si corre como `root` (ej. contenedor Arch de CI), instala dependencias mínimas, crea el usuario `ci` y se re-ejecuta como `ci`. Corre dos veces `--dry-run --padre` y dos veces `--dry-run --hija` en un sandbox temporal, compara salidas normalizadas con `diff -u` y comprueba que el sandbox, `/etc/pacman.conf` y `git config --system` queden intactos.
