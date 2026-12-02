@@ -581,7 +581,9 @@ for unit_f in z-perms.service z-perms.timer zt-perms.service zt-perms.timer z-dr
 done
 
 # Wallpapers de sistema para Clavis
-mkdir -p /usr/share/backgrounds 2>/dev/null || true
+if [[ "$DRY_RUN" == false ]]; then
+  mkdir -p /usr/share/backgrounds 2>/dev/null || true
+fi
 if [[ ! -f /usr/share/backgrounds/wallhaven-5y3571.jpg ]]; then
   log_change "[CAMBIO] Descargando wallpaper /usr/share/backgrounds/wallhaven-5y3571.jpg..."
   CHANGES=$((CHANGES + 1))
@@ -1020,7 +1022,9 @@ for clavis_u in "${CLAVIS_POST_USERS[@]}"; do
     # Generación y migración de outputs de pantalla para Clavis (clavis/outputs.kdl)
     # Clavis solo permite editar pantallas definidas en clavis/outputs.kdl.
     # outputs.kdl se reserva para anulaciones manuales estáticas sin gestión gráfica.
-    mkdir -p "$u_home/.config/niri/clavis"
+    if [[ "$DRY_RUN" == false ]]; then
+      mkdir -p "$u_home/.config/niri/clavis"
+    fi
     active_conn="$(for p in /sys/class/drm/card*-*/status; do if [[ "$(cat "$p" 2>/dev/null)" == "connected" ]]; then basename "$(dirname "$p")" | sed 's/^card[0-9]*-//'; break; fi; done)"
 
     # Migrar bloque heredado si existe en outputs.kdl y clavis/outputs.kdl carece de él

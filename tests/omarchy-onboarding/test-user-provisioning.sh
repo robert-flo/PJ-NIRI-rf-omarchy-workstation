@@ -36,7 +36,12 @@ root:x:0:0:root:/root:/bin/bash
 rollo:x:1000:1000:Admin:${HOME_ROOT}/rollo:/bin/bash
 niri:x:1002:1002:Niri:${HOME_ROOT}/niri:/bin/bash
 niri-test:x:1003:1003:Niri Test:${HOME_ROOT}/niri-test:/bin/bash
+niri-upstream:x:1004:1004:Niri Upstream:${HOME_ROOT}/niri-upstream:/bin/bash
+nyxuri:x:1005:1005:Nyxuri:${HOME_ROOT}/nyxuri:/bin/bash
+nyxuri-test:x:1006:1006:Nyxuri Test:${HOME_ROOT}/nyxuri-test:/bin/bash
+nyxuri-legacy:x:1009:1009:Nyxuri Legacy:${HOME_ROOT}/nyxuri-legacy:/bin/bash
 alexsh:x:1010:1010:Alexsh:${HOME_ROOT}/alexsh:/bin/bash
+omarchy-test:x:1011:1011:Omarchy Test:${HOME_ROOT}/omarchy-test:/bin/bash
 EOF
 
 # --- Stubs ---
@@ -117,7 +122,7 @@ set -euo pipefail
 flag=""
 target=""
 case "${1:-}" in
-  -u|-g|-un|-gn)
+  -u|-g|-un|-gn|-nG)
     flag="$1"
     target="${2:-}"
     ;;
@@ -137,6 +142,7 @@ case "$flag" in
   -g)  printf '%s\n' "$gid" ;;
   -un) printf '%s\n' "$uname" ;;
   -gn) printf '%s\n' "$uname" ;;
+  -nG) printf '%s wheel audio video input storage kvm render adbusers\n' "$uname" ;;
   "")  printf 'uid=%s(%s) gid=%s(%s)\n' "$uid" "$uname" "$gid" "$uname" ;;
 esac
 EOF
@@ -638,6 +644,236 @@ if printf '%s\n' "${out_alex_new}" | grep -q 'useradd .*-m '; then
   fallo "install-alexsh (cuenta nueva) usó useradd -m"
 else
   ok "install-alexsh (cuenta nueva) nunca usa useradd -m"
+fi
+
+REGEN_SCRIPT="${REPO}/scripts/omarchy-onboarding/regen-user.sh"
+REPROV_LOG="${STATE_DIR}/reprov.log"
+STUB_CONVERGE="${STATE_DIR}/stub-converge.sh"
+STUB_ALEXSH="${STATE_DIR}/stub-alexsh.sh"
+
+cat > "${STUB_CONVERGE}" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "converge $*" >> "${TEST_REPROV_LOG}"
+EOF
+cat > "${STUB_ALEXSH}" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "alexsh $*" >> "${TEST_REPROV_LOG}"
+EOF
+chmod +x "${STUB_CONVERGE}" "${STUB_ALEXSH}"
+
+export TEST_REPROV_LOG="${REPROV_LOG}"
+export UP_CONVERGE_SCRIPT="${STUB_CONVERGE}"
+export UP_ALEXSH_SCRIPT="${STUB_ALEXSH}"
+export UP_ALLOW_NON_ROOT="1"
+
+reset_regen_state() {
+  reset_state
+  : > "${REPROV_LOG}"
+}
+
+echo "[16] regen-user.sh exige usuario y bloquea root y <admin> incondicionalmente"
+reset_regen_state
+set +e
+bash "${REGEN_SCRIPT}" >/dev/null 2>&1; rc_empty=$?
+FORCE=1 bash "${REGEN_SCRIPT}" --force root >/dev/null 2>&1; rc_r_root=$?
+FORCE=1 INVOKING_USER="rollo" bash "${REGEN_SCRIPT}" --force rollo >/dev/null 2>&1; rc_r_admin=$?
+set -e
+if [[ $rc_empty -ne 0 ]]; then
+  ok "rechazó invocación sin usuario (exit ${rc_empty})"
+else
+  fallo "aceptó invocación sin usuario"
+fi
+if [[ $rc_r_root -ne 0 ]]; then
+  ok "bloqueó root incondicionalmente (exit ${rc_r_root})"
+else
+  fallo "NO bloqueó root"
+fi
+if [[ $rc_r_admin -ne 0 ]]; then
+  ok "bloqueó <admin> incondicionalmente (exit ${rc_r_admin})"
+else
+  fallo "NO bloqueó <admin>"
+fi
+if [[ ! -s "${REPROV_LOG}" ]]; then
+  ok "no disparó re-aprovisionamiento tras bloqueos"
+else
+  fallo "disparó re-aprovisionamiento indebido: $(cat "${REPROV_LOG}")"
+fi
+
+echo "[17] regen-user.sh aborta ante sesión interactiva activa sin borrar home ni re-aprovisionar"
+reset_regen_state
+mkdir -p "${HOME_ROOT}/niri-test"
+printf 'activo\n' > "${HOME_ROOT}/niri-test/live.txt"
+cat > "${SESSIONS_DB}" <<'EOF'
+20 1003 niri-test seat0 3001 user tty2 no -
+EOF
+set +e
+bash "${REGEN_SCRIPT}" niri-test >/dev/null 2>&1; rc_r_active=$?
+set -e
+if [[ $rc_r_active -ne 0 ]]; then
+  ok "abortó ante sesión activa (exit ${rc_r_active})"
+else
+  fallo "no abortó ante sesión activa"
+fi
+if [[ -f "${HOME_ROOT}/niri-test/live.txt" && ! -s "${REPROV_LOG}" ]]; then
+  ok "preservó home y no disparó convergencia"
+else
+  fallo "alteró home o disparó convergencia con sesión activa"
+fi
+
+echo "[18] regen-user.sh en perfil persistente (niri): confirmación [s/N], FORCE=1 y convergencia"
+reset_regen_state
+mkdir -p "${HOME_ROOT}/niri"
+printf 'persist\n' > "${HOME_ROOT}/niri/old.txt"
+set +e
+bash "${REGEN_SCRIPT}" niri <<< "n" >/dev/null 2>&1; rc_niri_no=$?
+set -e
+if [[ $rc_niri_no -ne 0 && -f "${HOME_ROOT}/niri/old.txt" && ! -s "${REPROV_LOG}" ]]; then
+  ok "rechazó regeneración de niri sin confirmación"
+else
+  fallo "falló protección interactiva en niri"
+fi
+
+reset_regen_state
+FORCE=1 bash "${REGEN_SCRIPT}" niri </dev/null >/dev/null
+if [[ -d "${HOME_ROOT}/niri" && -z "$(ls -A "${HOME_ROOT}/niri")" && "$(stat -c '%a' "${HOME_ROOT}/niri")" == "700" ]]; then
+  ok "FORCE=1 recreó /home/niri vacío 0700"
+else
+  fallo "FORCE=1 no recreó /home/niri vacío 0700"
+fi
+if grep -q '^converge --non-interactive' "${REPROV_LOG}" && ! grep -q '^alexsh ' "${REPROV_LOG}"; then
+  ok "disparó converge-workstation.sh --non-interactive (y no install-alexsh)"
+else
+  fallo "re-aprovisionamiento incorrecto para niri: $(cat "${REPROV_LOG}")"
+fi
+assert_no_userdel
+
+# Perfil desechable puntual sin FORCE=1 no solicita confirmación [s/N]
+reset_regen_state
+mkdir -p "${HOME_ROOT}/niri-test"
+printf 'desechable\n' > "${HOME_ROOT}/niri-test/tmp.txt"
+bash "${REGEN_SCRIPT}" niri-test </dev/null >/dev/null
+if [[ -d "${HOME_ROOT}/niri-test" && -z "$(ls -A "${HOME_ROOT}/niri-test")" && "$(stat -c '%a' "${HOME_ROOT}/niri-test")" == "700" ]] \
+   && grep -q '^converge --non-interactive$' "${REPROV_LOG}"; then
+  ok "regen-user.sh en desechable (niri-test) sin FORCE=1 recreó vacío 0700 y lanzó convergencia"
+else
+  fallo "regen-user.sh en desechable sin FORCE=1 falló: $(cat "${REPROV_LOG}")"
+fi
+
+echo "[19] regen-user.sh USER=alexsh delega re-aprovisionamiento a install-alexsh (sin --wipe)"
+reset_regen_state
+mkdir -p "${HOME_ROOT}/alexsh"
+printf 'viejo\n' > "${HOME_ROOT}/alexsh/old.lua"
+FORCE=1 bash "${REGEN_SCRIPT}" alexsh </dev/null >/dev/null
+if [[ -d "${HOME_ROOT}/alexsh" && -z "$(ls -A "${HOME_ROOT}/alexsh")" && "$(stat -c '%a' "${HOME_ROOT}/alexsh")" == "700" ]]; then
+  ok "recreó /home/alexsh vacío 0700 preservando UID/GID"
+else
+  fallo "no recreó /home/alexsh vacío 0700"
+fi
+if grep -q '^alexsh' "${REPROV_LOG}" && ! grep -q -- '--wipe' "${REPROV_LOG}" && ! grep -q '^converge ' "${REPROV_LOG}"; then
+  ok "delegó en install-alexsh.sh sin --wipe y sin converge-workstation.sh"
+else
+  fallo "delegación incorrecta para alexsh: $(cat "${REPROV_LOG}")"
+fi
+assert_no_userdel
+
+echo "[20] regen-user.sh --dry-run no borra el home y propaga --dry-run al re-aprovisionamiento"
+reset_regen_state
+mkdir -p "${HOME_ROOT}/niri-test"
+printf 'keep\n' > "${HOME_ROOT}/niri-test/keep.txt"
+bash "${REGEN_SCRIPT}" --dry-run niri-test >/dev/null
+if [[ -f "${HOME_ROOT}/niri-test/keep.txt" ]]; then
+  ok "--dry-run preservó home de niri-test"
+else
+  fallo "--dry-run borró home"
+fi
+if grep -q '^converge --non-interactive --dry-run' "${REPROV_LOG}"; then
+  ok "--dry-run propagó --dry-run a converge-workstation.sh"
+else
+  fallo "--dry-run no propagó --dry-run: $(cat "${REPROV_LOG}")"
+fi
+
+echo "[21] regen-user.sh --test-users: aborto atómico si alguno tiene sesión activa, lote completo y convergencia única"
+reset_regen_state
+for du in niri-test niri-upstream nyxuri nyxuri-test nyxuri-legacy omarchy-test; do
+  mkdir -p "${HOME_ROOT}/${du}"
+  printf 'dirty\n' > "${HOME_ROOT}/${du}/stale.txt"
+done
+# Sesión interactiva activa en nyxuri-legacy debe abortar TODO el lote antes de tocar ningún home
+cat > "${SESSIONS_DB}" <<'EOF'
+3 1003 niri-test - 812 manager - no -
+21 1009 nyxuri-legacy seat0 3200 user tty5 no -
+EOF
+set +e
+bash "${REGEN_SCRIPT}" --test-users >/dev/null 2>&1; rc_batch_active=$?
+set -e
+if [[ $rc_batch_active -ne 0 ]]; then
+  ok "--test-users abortó cuando nyxuri-legacy tuvo sesión activa (exit ${rc_batch_active})"
+else
+  fallo "--test-users no abortó ante sesión activa"
+fi
+all_intact=true
+for du in niri-test niri-upstream nyxuri nyxuri-test nyxuri-legacy omarchy-test; do
+  [[ -f "${HOME_ROOT}/${du}/stale.txt" ]] || all_intact=false
+done
+if [[ "$all_intact" == true && ! -s "${REPROV_LOG}" ]]; then
+  ok "ningún home del lote fue tocado ni se lanzó convergencia tras aborto"
+else
+  fallo "algún home del lote fue tocado o se lanzó convergencia tras aborto"
+fi
+
+# Caso limpio con sesiones manager de linger únicamente
+reset_regen_state
+cat > "${SESSIONS_DB}" <<'EOF'
+3 1003 niri-test - 812 manager - no -
+4 1005 nyxuri - 813 manager - no -
+5 1009 nyxuri-legacy - 814 manager - no -
+EOF
+bash "${REGEN_SCRIPT}" --test-users </dev/null >/dev/null
+all_clean=true
+for du in niri-test niri-upstream nyxuri nyxuri-test nyxuri-legacy omarchy-test; do
+  if [[ ! -d "${HOME_ROOT}/${du}" || -n "$(ls -A "${HOME_ROOT}/${du}")" || "$(stat -c '%a' "${HOME_ROOT}/${du}")" != "700" ]]; then
+    all_clean=false
+  fi
+done
+if [[ "$all_clean" == true ]]; then
+  ok "los 6 homes desechables fueron recreados vacíos 0700"
+else
+  fallo "algún home desechable no quedó vacío 0700"
+fi
+conv_calls="$(grep -c '^converge --non-interactive$' "${REPROV_LOG}" || true)"
+if [[ "$conv_calls" -eq 1 ]]; then
+  ok "converge-workstation.sh se invocó exactamente 1 vez al final del lote"
+else
+  fallo "se esperaba 1 llamada a converge, hubo ${conv_calls}: $(cat "${REPROV_LOG}")"
+fi
+assert_no_userdel
+
+# Modo --test-users --dry-run
+reset_regen_state
+printf 'preserve\n' > "${HOME_ROOT}/nyxuri/keep.txt"
+bash "${REGEN_SCRIPT}" --test-users --dry-run >/dev/null
+if [[ -f "${HOME_ROOT}/nyxuri/keep.txt" ]] && grep -q '^converge --non-interactive --dry-run$' "${REPROV_LOG}"; then
+  ok "--test-users --dry-run preservó los homes y propagó --dry-run una vez"
+else
+  fallo "--test-users --dry-run falló: $(cat "${REPROV_LOG}")"
+fi
+
+echo "[22] Makefile expone regen-user y regen-test-users en make help y exige USER= explícito"
+help_out="$(make -C "${REPO}" help 2>&1)"
+if printf '%s\n' "${help_out}" | grep -q 'regen-user' && printf '%s\n' "${help_out}" | grep -q 'regen-test-users'; then
+  ok "make help lista regen-user y regen-test-users"
+else
+  fallo "make help no lista los nuevos targets"
+fi
+set +e
+make -C "${REPO}" regen-user >/dev/null 2>&1; rc_mk_empty=$?
+set -e
+if [[ $rc_mk_empty -ne 0 ]]; then
+  ok "make regen-user sin USER= falla con exit ${rc_mk_empty} (no hereda \$USER del entorno)"
+else
+  fallo "make regen-user sin USER= no falló"
 fi
 
 echo ""
