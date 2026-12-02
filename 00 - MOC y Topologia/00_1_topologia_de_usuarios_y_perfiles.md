@@ -13,7 +13,6 @@ date: 2026-12-01
 
 > [!NOTE]
 > **Navegación:**
-> * Anterior: [[00_0_mapa_general_del_sistema|00_0 — Mapa General del Sistema (MOC)]]
 > * Siguiente: [[01.1 - Sudo sin Contrasena (Passwordless Sudo)|01.1 — Sudo sin Contraseña (Passwordless Sudo)]]
 > * Volver a: [[00_0_mapa_general_del_sistema|Índice General (MOC)]]
 
@@ -70,15 +69,14 @@ rm -f "$tmp"
 
 ### Paso 2 — Sembrar la configuración limpia según el entorno
 
-- **Para Clavis / Omarchy (Chezmoi SSoT):**
+- **Base común — Clavis / Omarchy (y base compartida para Nyxuri vía Chezmoi SSoT):**
   ```bash
   sudo -u "$TEST_USER" -H chezmoi apply --source=/z/rf-dotfiles --force
   ```
 
-- **Para Nyxuri:** primero aplicás el Chezmoi común (`/z/rf-dotfiles`) y luego desplegás el perfil de [`robert-flo/PJ-NIRI-fo-nyxuri`](https://github.com/robert-flo/PJ-NIRI-fo-nyxuri/tree/personal) sobre esa cuenta:
+- **Adicional solo para Nyxuri:** además del Chezmoi común (`/z/rf-dotfiles`) de arriba, desplegá el perfil de [`robert-flo/PJ-NIRI-fo-nyxuri`](https://github.com/robert-flo/PJ-NIRI-fo-nyxuri/tree/personal) sobre esa cuenta (detalle completo de unidades en [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-test)|06.2]]):
   ```bash
-  sudo -u "$TEST_USER" -H chezmoi apply --source=/z/rf-dotfiles --force
-  # Luego desplegá el perfil de robert-flo/PJ-NIRI-fo-nyxuri en "$TEST_USER" (ver 06.2)
+  sudo -u "$TEST_USER" -H nyxuri install full
   ```
 
 ### Paso 3 — Validar en consola y en sesión gráfica
@@ -87,10 +85,10 @@ Primero chequeá que la configuración del compositor sea válida sin siquiera s
 
 ```bash
 # Para entornos Niri (niri-test o nyxuri-test)
-sudo -u "$TEST_USER" niri validate -c "/home/${TEST_USER}/.config/niri/config.kdl"
+sudo -u "$TEST_USER" -H niri validate -c "/home/${TEST_USER}/.config/niri/config.kdl"
 
 # Para entornos Hyprland (omarchy-test)
-sudo -u "$TEST_USER" Hyprland --verify-config
+sudo -u "$TEST_USER" -H Hyprland --verify-config
 ```
 
 Si eso pasa limpio, cerrá sesión o cambiá de usuario en **SDDM**, entrá con `"$TEST_USER"` y revisá que el escritorio, la barra, los atajos y las apps respondan como esperás.
@@ -128,10 +126,10 @@ A diferencia del resto de la flota, **`efimero_ram`** y **`efimero_desechable`**
 
 ## 🔐 Matriz de Grupos y Privilegios de Sistema
 
-Todas las cuentas principales de la flota comparten los grupos necesarios para administrar el equipo y usar el hardware sin trabas:
+Todas las cuentas principales de la flota (y las de prueba bajo demanda) comparten los grupos esenciales para administrar el equipo y usar el hardware sin trabas (más `optical`, `lp` y `scanner` en cuentas persistentes con periféricos):
 
 ```text
-wheel, audio, video, input, storage, optical, lp, scanner, kvm, adbusers
+wheel, audio, video, input, storage, kvm, adbusers (+ optical, lp, scanner)
 ```
 
 * **`wheel`**: Da acceso a `sudo` sin pedir contraseña a cada rato mediante reglas en `/etc/sudoers.d/04_<usuario>` (ver [[01.1 - Sudo sin Contrasena (Passwordless Sudo)|01.1 — Sudo sin Contraseña]]) y habilita el acceso a las carpetas compartidas multiusuario.
