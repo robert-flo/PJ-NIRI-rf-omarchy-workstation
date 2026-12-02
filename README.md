@@ -29,7 +29,10 @@ El `Makefile` centraliza el ciclo de vida completo de la estación de trabajo:
 # --- Instalación y Despliegue ---
 make install          # Instalación integral completa en Modo PADRE (Full 4 Etapas + Capas 01 a 07)
 make install-hija     # Instalación integral completa en Modo HIJA (Cliente / Producción)
-make converge         # Aplica convergencia directa de capas 01-07 (Rápido, desatendido e idempotente)
+make install-alexsh   # Instala o converge el perfil aislado alexsh (no-destructivo sin --wipe)
+make converge         # Aplica convergencia directa de capas 01-07 (Rápido, desatendido, idempotente y no-destructivo)
+make regen-user USER=<u> # Regenera en limpio el $HOME de <u> sin /etc/skel preservando UID/GID (FORCE=1, DRY_RUN=1)
+make regen-test-users # Regenera en limpio el lote desechable con una única convergencia final (DRY_RUN=1)
 make audit            # Simula y audita todas las capas sin tocar el sistema (--dry-run)
 make test-idempotence # Valida inocuidad e idempotencia estricta en el sistema
 
@@ -158,10 +161,13 @@ PJ-NIRI-rf-omarchy-workstation/
 │   ├── 07.3 - Guia de Video Showcase y Recursos Audiovisuales.md
 │   ├── 07.4 - Archivos de Sistema de Referencia (assets-system).md
 │   ├── 07.5 - Catalogo y Manual de Herramientas CLI del Playbook.md
-│   └── 07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md
-├── docs/adr/                                          # Registros de Decisiones de Arquitectura (ADR 0001, 0002)
+│   ├── 07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md
+│   └── 07_7_mapa_de_scripts_del_repositorio.md
+├── docs/adr/                                          # Registros de Decisiones de Arquitectura (ADR 0001–0004)
 ├── scripts/
 │   ├── omarchy-onboarding/onboard-machine.sh          # Asistente idempotente de onboarding (PADRE / HIJA)
+│   ├── omarchy-onboarding/lib-user-provisioning.sh    # Helper compartido zero-/etc/skel y wipe seguro
+│   ├── omarchy-onboarding/regen-user.sh               # Regeneración explícita (make regen-user / regen-test-users)
 │   ├── forkhub/forkhub                                # CLI de auditoría y sincronización de forks (upstream + local)
 │   └── secrets/desbloquear-secretos.sh                # Bootstrap criptográfico con age
 ├── assets/

@@ -28,3 +28,22 @@ sudo omarchy-onboard --hija --users "omarchy niri nyxuri"
 ./scripts/omarchy-onboarding/onboard-machine.sh --padre --dry-run
 ./scripts/omarchy-onboarding/onboard-machine.sh --hija --dry-run
 ```
+
+## Provisión sin `/etc/skel` y Regeneración Segura
+
+- **`lib-user-provisioning.sh`**: Módulo helper compartido (`source`) con `up_create_user_no_skel` (`useradd -M` + home vacío `0700`) y `up_wipe_and_recreate_home` (bloqueo `root`/`<admin>`, verificación `loginctl` ignorando `manager`, confirmación `[s/N]` con bypass `FORCE=1`, parada ordenada de `user@<uid>.service` + espera a 0 procesos, preservación de UID/GID sin `userdel` y `--dry-run`).
+- **`converge-workstation.sh`** e **`install-alexsh.sh`**: 100 % idempotentes y no-destructivos por defecto; toda cuenta nueva nace sin `/etc/skel` vía `lib-user-provisioning.sh` (dejando `/etc/skel` intacto).
+- **`regen-user.sh`**: Regeneración explícita respaldada por el helper compartido:
+
+```bash
+# Usuario puntual (simulación o ejecución real; FORCE=1 salta [s/N] en persistentes)
+make regen-user USER=niri-test DRY_RUN=1
+make regen-user USER=niri FORCE=1
+
+# Lote completo de usuarios desechables (preflight atómico + 1 convergencia final)
+make regen-test-users DRY_RUN=1
+make regen-test-users
+
+# Suite automatizada con stubs (sin root ni cambios al host)
+bash tests/omarchy-onboarding/test-user-provisioning.sh
+```

@@ -26,6 +26,9 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 SYS_ASSETS="${REPO_ROOT}/assets/system"
 BUILD_DIR="${BUILD_DIR:-/opt/src}"
 
+# shellcheck source=lib-user-provisioning.sh
+source "${SCRIPT_DIR}/lib-user-provisioning.sh"
+
 DRY_RUN=false
 SKIP_BUILDS=false
 NON_INTERACTIVE=false
@@ -318,17 +321,24 @@ fi
 
 for wu in "${WORKSTATION_USERS[@]}"; do
   if ! id "$wu" >/dev/null 2>&1; then
-    if [[ "$wu" == "alexsh" ]]; then
-      log_change "[CAMBIO] Creando usuario '$wu' sin /etc/skel (home vacío prístino) con grupos ($REQ_GROUPS)..."
-      CHANGES=$((CHANGES + 1))
-      run useradd -M -s /bin/bash -G "$REQ_GROUPS" "$wu"
-      run install -d -m 0700 -o "$wu" -g "$wu" "/home/$wu"
+    log_change "[CAMBIO] Creando usuario '$wu' sin /etc/skel (home vacío 0700) con grupos ($REQ_GROUPS)..."
+    CHANGES=$((CHANGES + 1))
+    if [[ "$DRY_RUN" == true ]]; then
+      up_create_user_no_skel --dry-run --shell /bin/bash --groups "$REQ_GROUPS" "$wu"
     else
-      log_change "[CAMBIO] Creando usuario '$wu' con grupos ($REQ_GROUPS)..."
-      CHANGES=$((CHANGES + 1))
-      run useradd -m -s /bin/bash -G "$REQ_GROUPS" "$wu"
+      up_create_user_no_skel --shell /bin/bash --groups "$REQ_GROUPS" "$wu"
     fi
   else
+    wu_home="$(getent passwd "$wu" | cut -d: -f6)"
+    if [[ -n "$wu_home" && ! -d "$wu_home" ]]; then
+      log_change "[CAMBIO] Creando ${wu_home} vacío sin /etc/skel para '$wu'..."
+      CHANGES=$((CHANGES + 1))
+      if [[ "$DRY_RUN" == true ]]; then
+        up_ensure_empty_home --dry-run --owner "$(id -u "$wu")" --group "$(id -g "$wu")" "$wu_home"
+      else
+        up_ensure_empty_home --owner "$(id -u "$wu")" --group "$(id -g "$wu")" "$wu_home"
+      fi
+    fi
     for grp in wheel audio input video kvm storage render adbusers; do
       if getent group "$grp" >/dev/null 2>&1 && ! id -nG "$wu" | tr ' ' '\n' | grep -qx "$grp"; then
         log_change "[CAMBIO] Añadiendo usuario '$wu' al grupo '$grp'..."
@@ -385,14 +395,22 @@ install_sys_file "/usr/local/bin/disposable-session-manager"
 install_sys_file "/usr/local/bin/power-menu.sh" "0755" "root:root"
 
 if ! id guest >/dev/null 2>&1; then
-  log_change "[CAMBIO] Creando usuario amnésico 'guest' (UID 1007)..."
+  log_change "[CAMBIO] Creando usuario amnésico 'guest' (UID 1007) sin /etc/skel (home vacío 0700)..."
   CHANGES=$((CHANGES + 1))
-  run useradd -u 1007 -m -s /bin/bash -G render,video,audio,input,storage,users guest || true
+  if [[ "$DRY_RUN" == true ]]; then
+    up_create_user_no_skel --dry-run --uid 1007 --shell /bin/bash --groups "render,video,audio,input,storage,users" guest || true
+  else
+    up_create_user_no_skel --uid 1007 --shell /bin/bash --groups "render,video,audio,input,storage,users" guest || true
+  fi
 fi
 if ! id sandbox >/dev/null 2>&1; then
-  log_change "[CAMBIO] Creando usuario amnésico 'sandbox' (UID 1008)..."
+  log_change "[CAMBIO] Creando usuario amnésico 'sandbox' (UID 1008) sin /etc/skel (home vacío 0700)..."
   CHANGES=$((CHANGES + 1))
-  run useradd -u 1008 -m -s /bin/bash -G render,video,audio,input,users sandbox || true
+  if [[ "$DRY_RUN" == true ]]; then
+    up_create_user_no_skel --dry-run --uid 1008 --shell /bin/bash --groups "render,video,audio,input,users" sandbox || true
+  else
+    up_create_user_no_skel --uid 1008 --shell /bin/bash --groups "render,video,audio,input,users" sandbox || true
+  fi
 fi
 
 # Desbloquear y asignar contraseña para guest y sandbox
@@ -563,7 +581,9 @@ for unit_f in z-perms.service z-perms.timer zt-perms.service zt-perms.timer z-dr
 done
 
 # Wallpapers de sistema para Clavis
-mkdir -p /usr/share/backgrounds 2>/dev/null || true
+if [[ "$DRY_RUN" == false ]]; then
+  mkdir -p /usr/share/backgrounds 2>/dev/null || true
+fi
 if [[ ! -f /usr/share/backgrounds/wallhaven-5y3571.jpg ]]; then
   log_change "[CAMBIO] Descargando wallpaper /usr/share/backgrounds/wallhaven-5y3571.jpg..."
   CHANGES=$((CHANGES + 1))
@@ -928,7 +948,7 @@ if [[ -n "$ONLY_USER" ]]; then
     DOTFILES_USERS+=("$ONLY_USER")
   fi
 else
-  DOTFILES_USERS=("$INVOKING_USER" niri niri-classic niri-upstream niri-test omarchy-test nyxuri nyxuri-test)
+  DOTFILES_USERS=("$INVOKING_USER" niri niri-classic niri-upstream niri-test omarchy-test nyxuri nyxuri-test nyxuri-legacy)
 fi
 for du in "${DOTFILES_USERS[@]}"; do
   if id "$du" >/dev/null 2>&1; then
@@ -1002,7 +1022,9 @@ for clavis_u in "${CLAVIS_POST_USERS[@]}"; do
     # Generación y migración de outputs de pantalla para Clavis (clavis/outputs.kdl)
     # Clavis solo permite editar pantallas definidas en clavis/outputs.kdl.
     # outputs.kdl se reserva para anulaciones manuales estáticas sin gestión gráfica.
-    mkdir -p "$u_home/.config/niri/clavis"
+    if [[ "$DRY_RUN" == false ]]; then
+      mkdir -p "$u_home/.config/niri/clavis"
+    fi
     active_conn="$(for p in /sys/class/drm/card*-*/status; do if [[ "$(cat "$p" 2>/dev/null)" == "connected" ]]; then basename "$(dirname "$p")" | sed 's/^card[0-9]*-//'; break; fi; done)"
 
     # Migrar bloque heredado si existe en outputs.kdl y clavis/outputs.kdl carece de él

@@ -28,11 +28,15 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 SYS_ASSETS="${REPO_ROOT}/assets/system"
 BUILD_DIR="${BUILD_DIR:-/opt/src}"
 
+# shellcheck source=lib-user-provisioning.sh
+source "${SCRIPT_DIR}/lib-user-provisioning.sh"
+
 TARGET_USER="niri"
 DRY_RUN=false
 SKIP_BUILDS=false
 SKIP_CHEZMOI=false
 WIPE_HOME=false
+FORCE_WIPE=false
 EMBEDDED=false
 
 while [[ $# -gt 0 ]]; do
@@ -51,6 +55,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --wipe)
       WIPE_HOME=true
+      shift
+      ;;
+    -f|--force)
+      FORCE_WIPE=true
       shift
       ;;
     --embedded)
@@ -74,7 +82,8 @@ Opciones:
   -n, --dry-run    Simula y audita sin modificar el sistema
   --skip-builds    Omite la compilación de niri-edge, key-cli, Clavis y prompts
   --skip-chezmoi   Omite el bloque de Chezmoi/post-aprovisionamiento (usado por converge-workstation.sh)
-  --wipe           Vacía y regenera /home/<user> desde cero con Chezmoi (sin sesión activa)
+  --wipe           Vacía y regenera /home/<user> desde cero sin /etc/skel (preservando UID/GID)
+  -f, --force      Omite confirmación interactiva [s/N] al usar --wipe (equivalente a FORCE=1)
   --user <nombre>  Usuario objetivo de Clavis (default: niri)
   --embedded       Modo invocado desde converge-workstation.sh (omite banner final)
   -h, --help       Muestra esta ayuda
@@ -254,10 +263,14 @@ done
 GROUPS_CSV="$(IFS=,; echo "${EXISTING_GROUPS[*]}")"
 
 if ! id "$TARGET_USER" >/dev/null 2>&1; then
-  log_change "[CAMBIO] Creando usuario '${TARGET_USER}' con grupos (${GROUPS_CSV})..."
+  log_change "[CAMBIO] Creando usuario '${TARGET_USER}' sin /etc/skel (home vacío 0700) con grupos (${GROUPS_CSV})..."
   CHANGES=$((CHANGES + 1))
-  run useradd -m -s /bin/bash -G "$GROUPS_CSV" "$TARGET_USER"
-  TARGET_HOME="/home/${TARGET_USER}"
+  TARGET_HOME="${UP_HOME_ROOT%/}/${TARGET_USER}"
+  if [[ "$DRY_RUN" == true ]]; then
+    up_create_user_no_skel --dry-run --shell /bin/bash --groups "$GROUPS_CSV" --home "$TARGET_HOME" "$TARGET_USER"
+  else
+    up_create_user_no_skel --shell /bin/bash --groups "$GROUPS_CSV" --home "$TARGET_HOME" "$TARGET_USER"
+  fi
 else
   TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
   for grp in "${EXISTING_GROUPS[@]}"; do
@@ -269,21 +282,20 @@ else
   done
 
   if [[ "$WIPE_HOME" == true ]]; then
-    if loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$TARGET_USER" '$3 == u && $6 != "manager" { found=1 } END { exit !found }'; then
-      log_err "ABORTAR: hay una sesión interactiva activa de '${TARGET_USER}'. Cierra su sesión antes de usar --wipe."
-      exit 1
-    fi
-    log_change "[CAMBIO] Ejecutando wipe explícito de ${TARGET_HOME} (recreación limpia para Chezmoi)..."
+    log_change "[CAMBIO] Ejecutando wipe seguro de ${TARGET_HOME} vía helper compartido (preservando UID/GID, sin /etc/skel)..."
     CHANGES=$((CHANGES + 1))
-    if [[ "$DRY_RUN" == false ]]; then
-      loginctl terminate-user "$TARGET_USER" 2>/dev/null || true
-      rm -rf "$TARGET_HOME"
-      install -d -m 0700 -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME"
-    fi
+    wipe_args=(--admin "$INVOKING_USER")
+    [[ "$DRY_RUN" == true ]] && wipe_args+=(--dry-run)
+    [[ "$FORCE_WIPE" == true ]] && wipe_args+=(--force)
+    up_wipe_and_recreate_home "${wipe_args[@]}" "$TARGET_USER"
   elif [[ ! -d "$TARGET_HOME" ]]; then
-    log_change "[CAMBIO] Creando ${TARGET_HOME}..."
+    log_change "[CAMBIO] Creando ${TARGET_HOME} vacío sin /etc/skel..."
     CHANGES=$((CHANGES + 1))
-    run install -d -m 0700 -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME"
+    if [[ "$DRY_RUN" == true ]]; then
+      up_ensure_empty_home --dry-run --owner "$(id -u "$TARGET_USER")" --group "$(id -g "$TARGET_USER")" "$TARGET_HOME"
+    else
+      up_ensure_empty_home --owner "$(id -u "$TARGET_USER")" --group "$(id -g "$TARGET_USER")" "$TARGET_HOME"
+    fi
   fi
 fi
 
