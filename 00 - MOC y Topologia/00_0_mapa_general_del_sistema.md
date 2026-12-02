@@ -140,4 +140,6 @@ Las decisiones estructurales y directrices vinculantes del sistema se formalizan
 
 - [[docs/adr/0001-una-sola-puerta-y-meta-workspace|ADR 0001: Una Sola Puerta a la Raíz y Meta-Workspace /z/pj-omarchy]]
 - [[docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios|ADR 0002: Árbol de Decisión y Estándar de Dúo de Repositorios (Arquetipo A git-setup vs. Arquetipo B shared_dir)]]
+- [[docs/adr/0003-chezmoi-unificacion-dotfiles-y-paquetes|ADR 0003: Unificación de Dotfiles y Manifiesto de Paquetes en Chezmoi SSoT (rf-dotfiles)]]
+- [[docs/adr/0004-provision-zero-skel-regeneracion-uid-y-shell-unico|ADR 0004: Provisión Zero-/etc/skel, Regeneración Segura Preservando UID/GID y Shell Único]]
 
