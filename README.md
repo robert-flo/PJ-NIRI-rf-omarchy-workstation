@@ -117,7 +117,7 @@ PJ-NIRI-rf-omarchy-workstation/
 │   └── 00_1_topologia_de_usuarios_y_perfiles.md
 ├── 01 - Core del Sistema/
 │   ├── 01_1_sudo_sin_contrasena.md
-│   ├── 01.2 - Hardware y Graficos (Fix Parpadeo Intel i915).md
+│   ├── 01_2_hardware_y_graficos_intel_i915.md
 │   ├── 01.3 - Creacion de Usuarios y Cuentas de Sistema.md
 │   ├── 01.4 - Display Manager y Sesiones SDDM (Herald OS).md
 │   ├── 01.5 - Snapshots y Recuperacion con Btrfs.md

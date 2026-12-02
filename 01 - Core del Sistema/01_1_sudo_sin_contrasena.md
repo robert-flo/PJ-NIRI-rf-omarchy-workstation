@@ -14,7 +14,7 @@ date: 2026-12-01
 
 > [!NOTE]
 > **Navegación de Capa:**
-> * Siguiente: [[01.2 - Hardware y Graficos (Fix Parpadeo Intel i915)]]
+> * Siguiente: [[01_2_hardware_y_graficos_intel_i915]]
 > * Subir al Hub: [[01.0 - Core del Sistema (MOC)|📑 Hub de Capa]]
 
 Acá queda documentado cómo darle `sudo` completo y permanente a las cuentas de trabajo sin que te esté pidiendo la contraseña a cada rato. Sin esto, los aprovisionamientos desatendidos, las compilaciones en segundo plano y la sincronización de dotfiles se quedan trabados esperando que alguien escriba la clave.
@@ -142,6 +142,6 @@ Para confirmar que todo quedó bien, corré esto:
 
 ## 🔗 Navegación de Capa
 
-- [[01.2 - Hardware y Graficos (Fix Parpadeo Intel i915)|➡️ Siguiente Nota]]
+- [[01_2_hardware_y_graficos_intel_i915|➡️ Siguiente Nota]]
 - [[01.0 - Core del Sistema (MOC)|📑 Volver al Hub de Capa]]
 

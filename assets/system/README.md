@@ -36,7 +36,7 @@ Copias **exactas** de los archivos fuera de `$HOME` que gestiona esta arquitectu
 | `assets/system/etc/systemd/system/` (`forkhub.service`, `forkhub.timer`) | `/etc/systemd/system/` | `0644` | [[07.5 - Catalogo y Manual de Herramientas CLI del Playbook\|07.5]] |
 | `assets/system/etc/systemd/system/` (`niri-update.service`, `niri-update.timer`) | `/etc/systemd/system/` | `0644` | [[04.2 - Desktop Flavor Clavis (Quickshell y Actualizaciones)\|04.2]] |
 | `assets/system/etc/` (`greetd/config.toml`, `polkit-1/rules.d/50-noctalia-greeter.rules`) | `/etc/` | `0644` | [[04.5 - Desktop Flavor Nyxuri (Noctalia Shell y mpvpaper)\|04.5]] |
-| `assets/system/etc/modprobe.d/i915.conf` | `/etc/modprobe.d/` | `0644` | [[01.2 - Hardware y Graficos (Fix Parpadeo Intel i915)\|01.2]] |
+| `assets/system/etc/modprobe.d/i915.conf` | `/etc/modprobe.d/` | `0644` | [[01_2_hardware_y_graficos_intel_i915\|01.2]] |
 | `assets/system/etc/environment.d/10-android.conf` | `/etc/environment.d/` | `0644` | [[03.5 - Ecosistema Google Antigravity y Android Studio Canary (BYOA)\|03.5]] |
 | `assets/system/etc/omarchy.conf` | `/etc/omarchy.conf` | `0644` | [[01.9 - Onboarding del Sistema y Repositorio Personal (Modo Padre DEV vs Hija)\|01.9]] |
 | `assets/system/usr/local/bin/fork-docs` | `/usr/local/bin/` | `0755` | [[03.6 - Ecosistema Omarchy Personal Fork y Portal fork-docs\|03.6]] |
