@@ -53,6 +53,7 @@ SKIP_FORK_SYNC="${SKIP_FORK_SYNC:-false}"
 ROLE=""
 DRY_RUN=false
 FULL_CONVERGENCE=false
+ONLY_USER=""
 CHANGES=0
 PACMAN_CONFIG_CHANGED=false
 EXTRA_USERS=()
@@ -157,6 +158,8 @@ Opciones Adicionales:
   --users "<u1 u2...>"  Lista adicional de usuarios a verificar/aprovisionar
                         - En PADRE: verifica existencia y pertenencia al grupo wheel
                         - En HIJA: aprovisiona el entorno de cada usuario con omarchy provision
+  --only-user <user>    Con --full, converge todas las capas (01-07) con paridad 100%
+                        pero creando y aprovisionando un único perfil de escritorio (ej. niri)
   --skip-fork-sync      Omite la auditoría y sincronización previa de forks contra upstream
   -n, --dry-run         Simulación: audita y muestra acciones sin modificar el sistema
   -h, --help            Muestra esta ayuda
@@ -270,6 +273,14 @@ while [[ $# -gt 0 ]]; do
         exit 2
       fi
       read -r -a EXTRA_USERS <<< "$2"
+      shift 2
+      ;;
+    --only-user)
+      if [[ $# -lt 2 || -z "${2:-}" || "$2" == -* ]]; then
+        log_err "La opción --only-user requiere un nombre de usuario (ej. --only-user niri)."
+        exit 2
+      fi
+      ONLY_USER="$2"
       shift 2
       ;;
     --skip-fork-sync)
@@ -1198,10 +1209,13 @@ echo "==========================================================================
 
 if [[ "$FULL_CONVERGENCE" == true && -x "${ONBOARD_SCRIPT_DIR}/converge-workstation.sh" ]]; then
   echo ""
-  log_info "=== Ejecutando Convergencia Integral de Capas 01-07 (--full) ==="
-  if [[ "$DRY_RUN" == true ]]; then
-    bash "${ONBOARD_SCRIPT_DIR}/converge-workstation.sh" --dry-run
+  if [[ -n "$ONLY_USER" ]]; then
+    log_info "=== Ejecutando Convergencia Integral de Capas 01-07 (--full --only-user ${ONLY_USER}) ==="
   else
-    bash "${ONBOARD_SCRIPT_DIR}/converge-workstation.sh"
+    log_info "=== Ejecutando Convergencia Integral de Capas 01-07 (--full) ==="
   fi
+  conv_args=()
+  [[ "$DRY_RUN" == true ]] && conv_args+=(--dry-run)
+  [[ -n "$ONLY_USER" ]] && conv_args+=(--only-user "$ONLY_USER")
+  bash "${ONBOARD_SCRIPT_DIR}/converge-workstation.sh" "${conv_args[@]}"
 fi

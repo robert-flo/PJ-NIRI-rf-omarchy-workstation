@@ -30,6 +30,7 @@ DRY_RUN=false
 SKIP_BUILDS=false
 NON_INTERACTIVE=false
 UNLOCK_SECRETS=false
+ONLY_USER=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -49,6 +50,14 @@ while [[ $# -gt 0 ]]; do
       NON_INTERACTIVE=true
       shift
       ;;
+    --only-user)
+      if [[ $# -lt 2 || -z "${2:-}" || "$2" == -* ]]; then
+        echo "Error: --only-user requiere un nombre de usuario (ej. --only-user niri)." >&2
+        exit 2
+      fi
+      ONLY_USER="$2"
+      shift 2
+      ;;
     -h|--help)
       cat << 'EOF'
 Uso:
@@ -59,6 +68,8 @@ Opciones:
   --skip-builds          Omite la compilación pesada de niri-edge / quickshell (Clavis)
   --unlock-secrets       Fuerza el desbloqueo interactivo del paquete de secretos (age)
   --non-interactive, -y  Ejecución desatendida sin prompts (hereda credenciales del admin)
+  --only-user <user>     Converge todas las capas (01-07) con paridad 100% pero creando y
+                         aprovisionando un único perfil de escritorio (ej. --only-user niri)
   -h, --help             Muestra esta ayuda
 EOF
       exit 0
@@ -156,12 +167,25 @@ install_sys_file() {
 echo ""
 log_info "=== [Capa 01] Core del Sistema: Sudoers, Intel i915, Usuarios y SDDM ==="
 
-# 1.1 Sudoers infalible (00-omarchy-wheel + 04_* + zz_04_alexsh + sddm-rice + vpn + zz_04_<admin>)
+should_manage_user() {
+  [[ -z "$ONLY_USER" || "$ONLY_USER" == "$1" ]]
+}
+
+# 1.1 Sudoers infalible (00-omarchy-wheel + 04_* + zz_04_* + sddm-rice + vpn + zz_04_<admin>)
 install_sys_file "/etc/sudoers.d/00-omarchy-wheel" "0440" "root:root"
-for sf in "$SYS_ASSETS"/etc/sudoers.d/04_* "$SYS_ASSETS"/etc/sudoers.d/zz_04_alexsh "$SYS_ASSETS"/etc/sudoers.d/sddm-rice "$SYS_ASSETS"/etc/sudoers.d/vpn "$SYS_ASSETS"/etc/sudoers.d/99_guest-deny; do
-  [[ -f "$sf" ]] || continue
-  install_sys_file "/etc/sudoers.d/$(basename "$sf")" "0440" "root:root"
-done
+if [[ -n "$ONLY_USER" ]]; then
+  install_sys_file "/etc/sudoers.d/04_${ONLY_USER}" "0440" "root:root"
+  install_sys_file "/etc/sudoers.d/zz_04_${ONLY_USER}" "0440" "root:root"
+  install_sys_file "/etc/sudoers.d/sddm-rice" "0440" "root:root"
+  if [[ "$ONLY_USER" == "alexsh" ]]; then
+    install_sys_file "/etc/sudoers.d/vpn" "0440" "root:root"
+  fi
+else
+  for sf in "$SYS_ASSETS"/etc/sudoers.d/04_* "$SYS_ASSETS"/etc/sudoers.d/zz_04_alexsh "$SYS_ASSETS"/etc/sudoers.d/sddm-rice "$SYS_ASSETS"/etc/sudoers.d/vpn "$SYS_ASSETS"/etc/sudoers.d/99_guest-deny; do
+    [[ -f "$sf" ]] || continue
+    install_sys_file "/etc/sudoers.d/$(basename "$sf")" "0440" "root:root"
+  done
+fi
 
 # Asegurar que el usuario administrador invocador tenga también zz_04_<user> para ganar a cualquier regla alfabética posterior
 ZZ_SUDO="/etc/sudoers.d/zz_04_${INVOKING_USER}"
@@ -193,7 +217,8 @@ if [[ -f "$SECRETS_ARCHIVE" && -x "$SECRETS_SCRIPT" && "$DRY_RUN" == false ]]; t
   fi
 fi
 
-# 1.2 Fix Intel i915 (FIFO Underrun / SAGV)
+# 1.2 Fix Intel i915 (FIFO Underrun / SAGV) y OCR global
+install_sys_file "/etc/environment.d/10-ocr.conf" "0644" "root:root"
 if lspci 2>/dev/null | grep -iE 'vga|3d|display' | grep -qi 'intel'; then
   if [[ -f /etc/modprobe.d/i915.conf ]] && cmp -s "$SYS_ASSETS/etc/modprobe.d/i915.conf" /etc/modprobe.d/i915.conf; then
     log_ok "[✓] ya /etc/modprobe.d/i915.conf (enable_sagv=0) está aplicado."
@@ -216,7 +241,13 @@ if ! getent group adbusers >/dev/null 2>&1; then
   run groupadd -f adbusers
 fi
 
-WORKSTATION_USERS=("niri" "niri-classic" "niri-upstream" "niri-test" "nyxuri" "nyxuri-test" "nyxuri-legacy" "omarchy-test" "hyde" "alexsh")
+if [[ -n "$ONLY_USER" ]]; then
+  WORKSTATION_USERS=("$ONLY_USER")
+  PASSWD_CHECK_USERS=("$ONLY_USER")
+else
+  WORKSTATION_USERS=("niri" "niri-classic" "niri-upstream" "niri-test" "nyxuri" "nyxuri-test" "nyxuri-legacy" "omarchy-test" "hyde" "alexsh")
+  PASSWD_CHECK_USERS=("${WORKSTATION_USERS[@]}" guest sandbox)
+fi
 REQ_GROUPS="wheel,audio,input,video,kvm,storage,render,adbusers"
 
 # Selección interactiva y gestión de contraseñas de usuarios de la estación
@@ -231,7 +262,7 @@ resp_pass=""
 
 # Comprobar si existen cuentas no inicializadas o bloqueadas ('L' o sin contraseña)
 NEED_PASSWD_SETUP=false
-for chk_u in "${WORKSTATION_USERS[@]}" guest sandbox; do
+for chk_u in "${PASSWD_CHECK_USERS[@]}"; do
   if ! id "$chk_u" >/dev/null 2>&1 || [[ "$(passwd -S "$chk_u" 2>/dev/null | awk '{print $2}')" != "P" ]]; then
     NEED_PASSWD_SETUP=true
     break
@@ -326,6 +357,7 @@ done
 log_ok "[✓] ya los perfiles multi-usuario (${WORKSTATION_USERS[*]}) están aprovisionados."
 
 # 1.4 Usuarios Amnésicos (guest UID 1007 y sandbox UID 1008) y Plantilla /etc/amnesic-skel
+if [[ -z "$ONLY_USER" || "$ONLY_USER" == "guest" || "$ONLY_USER" == "sandbox" ]]; then
 install_sys_file "/etc/pam.d/su" "0644" "root:root"
 install_sys_file "/etc/pam.d/system-login" "0644" "root:root"
 install_sys_file "/etc/ufw/before.rules" "0640" "root:root"
@@ -374,6 +406,7 @@ for vol_u in guest sandbox; do
     fi
   fi
 done
+fi
 
 # 1.5 SDDM (Tema Rice con fondo fijo y desactivación de autologin.conf)
 if [[ -f /etc/sddm.conf.d/autologin.conf ]]; then
@@ -754,18 +787,19 @@ clone_or_update_fork() {
   return 1
 }
 
-# 4.1 - 4.4 Core Niri Edge, key-cli, Clavis Shell (/usr), prompts, MacTahoe y perfil 'niri'
-# Delegado a install-clavis.sh (SSoT compartido con `make install-clavis`)
-if [[ -x "${SCRIPT_DIR}/install-clavis.sh" ]]; then
-  clavis_args=(--embedded)
+# 4.1 - 4.4 Core Niri Edge, key-cli, Clavis Shell (/usr), prompts y MacTahoe
+# Delegado a install-clavis.sh (--skip-chezmoi para que Capa 4.6 corra Chezmoi completo con todos los hooks)
+if [[ -z "$ONLY_USER" || "$ONLY_USER" == niri* ]] && [[ -x "${SCRIPT_DIR}/install-clavis.sh" ]]; then
+  clavis_args=(--embedded --skip-chezmoi)
   [[ "$DRY_RUN" == true ]] && clavis_args+=(--dry-run)
   [[ "$SKIP_BUILDS" == true ]] && clavis_args+=(--skip-builds)
+  [[ -n "$ONLY_USER" ]] && clavis_args+=(--user "$ONLY_USER")
   INVOKING_USER="$INVOKING_USER" BUILD_DIR="$BUILD_DIR" bash "${SCRIPT_DIR}/install-clavis.sh" "${clavis_args[@]}"
 fi
 
 if [[ "$SKIP_BUILDS" == false ]]; then
   # 4.3.1 Clavis Shell Classic (robert-flo/quickshell rama personal-classic en /opt/clavis-classic)
-  if [[ -d "$BUILD_DIR/quickshell" ]]; then
+  if should_manage_user "niri-classic" && [[ -d "$BUILD_DIR/quickshell" ]]; then
     if [[ ! -d "$BUILD_DIR/quickshell-classic" ]]; then
       log_change "[CAMBIO] Creando worktree quickshell-classic (personal-classic) en $BUILD_DIR/quickshell-classic..."
       CHANGES=$((CHANGES + 1))
@@ -796,8 +830,10 @@ if [[ "$SKIP_BUILDS" == false ]]; then
     else
       log_ok "[✓] ya Clavis Shell Classic (/opt/clavis-classic) está instalado."
     fi
+  fi
 
-    # 4.3.2 Clavis Shell Upstream (StatIndet/quickshell rama main puro en /opt/clavis-upstream)
+  # 4.3.2 Clavis Shell Upstream (StatIndet/quickshell rama main puro en /opt/clavis-upstream)
+  if should_manage_user "niri-upstream" && [[ -d "$BUILD_DIR/quickshell" ]]; then
     if [[ ! -d "$BUILD_DIR/quickshell-upstream" ]]; then
       log_change "[CAMBIO] Creando worktree quickshell-upstream (upstream/main) en $BUILD_DIR/quickshell-upstream..."
       CHANGES=$((CHANGES + 1))
@@ -832,28 +868,31 @@ if [[ "$SKIP_BUILDS" == false ]]; then
 fi
 
 # 4.5 Nyxuri Engine (Edge + Stable) y scripts de actualización
-clone_or_update_fork "nyxuri" "https://github.com/robert-flo/PJ-NIRI-fo-nyxuri.git" "personal" "https://github.com/ech678/Nyxuri.git" || true
-if [[ ! -d "$BUILD_DIR/nyxuri-stable/.git" ]]; then
-  log_change "[CAMBIO] Clonando nyxuri-stable (v3.1.0) en $BUILD_DIR/nyxuri-stable..."
-  CHANGES=$((CHANGES + 1))
-  if [[ "$DRY_RUN" == false ]]; then
-    sudo -u "$INVOKING_USER" git clone --branch v3.1.0 --depth 1 https://github.com/ech678/Nyxuri.git "$BUILD_DIR/nyxuri-stable" || true
+if [[ -z "$ONLY_USER" || "$ONLY_USER" == nyxuri* ]]; then
+  clone_or_update_fork "nyxuri" "https://github.com/robert-flo/PJ-NIRI-fo-nyxuri.git" "personal" "https://github.com/ech678/Nyxuri.git" || true
+  if [[ ! -d "$BUILD_DIR/nyxuri-stable/.git" ]]; then
+    log_change "[CAMBIO] Clonando nyxuri-stable (v3.1.0) en $BUILD_DIR/nyxuri-stable..."
+    CHANGES=$((CHANGES + 1))
+    if [[ "$DRY_RUN" == false ]]; then
+      sudo -u "$INVOKING_USER" git clone --branch v3.1.0 --depth 1 https://github.com/ech678/Nyxuri.git "$BUILD_DIR/nyxuri-stable" || true
+    fi
   fi
-fi
 
-if [[ -d "$BUILD_DIR/nyxuri" && "$DRY_RUN" == false ]]; then
-  chmod +x "$BUILD_DIR/nyxuri/nyxuri/launcher.sh" "$BUILD_DIR/nyxuri/shell/nyxuri-shell" 2>/dev/null || true
-  ln -sfn "$BUILD_DIR/nyxuri/nyxuri/launcher.sh" /usr/local/bin/nyxuri
-  ln -sfn "$BUILD_DIR/nyxuri/shell/nyxuri-shell" /usr/local/bin/nyxuri-shell
-  ln -sfn "$BUILD_DIR/nyxuri" /z/nyxuri
+  if [[ -d "$BUILD_DIR/nyxuri" && "$DRY_RUN" == false ]]; then
+    chmod +x "$BUILD_DIR/nyxuri/nyxuri/launcher.sh" "$BUILD_DIR/nyxuri/shell/nyxuri-shell" 2>/dev/null || true
+    ln -sfn "$BUILD_DIR/nyxuri/nyxuri/launcher.sh" /usr/local/bin/nyxuri
+    ln -sfn "$BUILD_DIR/nyxuri/shell/nyxuri-shell" /usr/local/bin/nyxuri-shell
+    ln -sfn "$BUILD_DIR/nyxuri" /z/nyxuri
+  fi
+
+  install_sys_file "/usr/local/bin/update-nyxuri-desktop.sh" "0755" "root:root"
+  install_sys_file "/etc/greetd/config.toml" "0644" "root:root"
+  install_sys_file "/etc/polkit-1/rules.d/50-noctalia-greeter.rules" "0644" "root:root"
 fi
 
 install_sys_file "/usr/local/bin/update-niri-desktop.sh" "0755" "root:root"
-install_sys_file "/usr/local/bin/update-nyxuri-desktop.sh" "0755" "root:root"
 install_sys_file "/etc/systemd/system/niri-update.service" "0644" "root:root"
 install_sys_file "/etc/systemd/system/niri-update.timer" "0644" "root:root"
-install_sys_file "/etc/greetd/config.toml" "0644" "root:root"
-install_sys_file "/etc/polkit-1/rules.d/50-noctalia-greeter.rules" "0644" "root:root"
 
 # Garantizar compatibilidad de comandos CLI para SPlayer-Next (splayer y splayer-next)
 if command -v splayer-next >/dev/null 2>&1 && [[ ! -e /usr/local/bin/splayer ]]; then
@@ -882,13 +921,28 @@ else
   log_ok "[✓] ya SDDM (tema Rice) está habilitado como Display Manager por defecto."
 fi
 
-# 4.6 Despliegue Unificado de Dotfiles vía Chezmoi (Single Source of Truth)
-# El usuario 'niri' ya fue aprovisionado en Capa 4.1-4.4 vía install-clavis.sh; aquí solo convergen el resto de usuarios Chezmoi.
-DOTFILES_USERS=("$INVOKING_USER" niri-classic niri-upstream niri-test omarchy-test nyxuri nyxuri-test)
+# 4.6 Despliegue Unificado de Dotfiles vía Chezmoi (Single Source of Truth, con todos los hooks run_*)
+if [[ -n "$ONLY_USER" ]]; then
+  DOTFILES_USERS=("$INVOKING_USER")
+  if [[ "$ONLY_USER" != "$INVOKING_USER" && "$ONLY_USER" != "alexsh" ]]; then
+    DOTFILES_USERS+=("$ONLY_USER")
+  fi
+else
+  DOTFILES_USERS=("$INVOKING_USER" niri niri-classic niri-upstream niri-test omarchy-test nyxuri nyxuri-test)
+fi
 for du in "${DOTFILES_USERS[@]}"; do
   if id "$du" >/dev/null 2>&1; then
     du_home="$(getent passwd "$du" | cut -d: -f6)"
     if [[ -d "$du_home" && -d "/z/rf-dotfiles" ]]; then
+      bad_owner="$(find "$du_home/.config" "$du_home/.local" -not -user "$du" -print -quit 2>/dev/null || true)"
+      if [[ -n "$bad_owner" ]]; then
+        log_change "[CAMBIO] Corrigiendo propiedad de archivos en $du_home/{.config,.local} para '$du'..."
+        CHANGES=$((CHANGES + 1))
+        if [[ "$DRY_RUN" == false ]]; then
+          [[ -d "$du_home/.config" ]] && chown -R "$du:$du" "$du_home/.config"
+          [[ -d "$du_home/.local" ]] && chown -R "$du:$du" "$du_home/.local"
+        fi
+      fi
       raw_diff="$(sudo -u "$du" -H chezmoi diff --source=/z/rf-dotfiles 2>/dev/null || true)"
       diff_count=$(echo "$raw_diff" | grep -c '^diff ' || true)
       diff_count="$(echo "$diff_count" | tr -dc '0-9')"
@@ -902,7 +956,7 @@ for du in "${DOTFILES_USERS[@]}"; do
         fi
       else
         if [[ "$diff_count" -gt 0 || ! -f "$du_home/.config/lazygit/config.yml" ]]; then
-          log_change "[CAMBIO] Convergiendo dotfiles vía Chezmoi para '$du'..."
+          log_change "[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para '$du'..."
           CHANGES=$((CHANGES + 1))
           # Limpieza de directorios obsoletos y migración de video a enlace simbólico
           if [[ -d "$du_home/.local/share/clavis/wallpapers/video" && ! -L "$du_home/.local/share/clavis/wallpapers/video" ]]; then
@@ -920,8 +974,10 @@ for du in "${DOTFILES_USERS[@]}"; do
   fi
 done
 
-CLAVIS_EXTRA_USERS=(niri-test)
-for clavis_u in "${CLAVIS_EXTRA_USERS[@]}"; do
+CLAVIS_POST_USERS=()
+should_manage_user "niri" && CLAVIS_POST_USERS+=(niri)
+should_manage_user "niri-test" && CLAVIS_POST_USERS+=(niri-test)
+for clavis_u in "${CLAVIS_POST_USERS[@]}"; do
   if id "$clavis_u" >/dev/null 2>&1; then
     u_home="$(getent passwd "$clavis_u" | cut -d: -f6)"
     u_uid="$(id -u "$clavis_u")"
@@ -1034,6 +1090,7 @@ EOF
 done
 
 for nyx_u in nyxuri nyxuri-test; do
+  should_manage_user "$nyx_u" || continue
   if id "$nyx_u" >/dev/null 2>&1; then
     u_home="$(getent passwd "$nyx_u" | cut -d: -f6)"
     if [[ ! -f "$u_home/.config/niri/config.kdl" && -x /usr/local/bin/nyxuri ]]; then
@@ -1100,7 +1157,7 @@ for nyx_u in nyxuri nyxuri-test; do
   fi
 done
 
-if id nyxuri-legacy >/dev/null 2>&1; then
+if should_manage_user "nyxuri-legacy" && id nyxuri-legacy >/dev/null 2>&1; then
   leg_home="$(getent passwd nyxuri-legacy | cut -d: -f6)"
   if [[ ! -f "$leg_home/.config/niri/config.kdl" && -d "$BUILD_DIR/nyxuri-stable" ]]; then
     log_change "[CAMBIO] Inicializando Nyxuri v3.1.0 Stable en 'nyxuri-legacy'..."
@@ -1141,14 +1198,14 @@ fi
 
 # 4.7 Perfil aislado 'alexsh' (robert-flo/quickshell-dots rama personal sobre Hyprland)
 # Delegado a install-alexsh.sh (SSoT compartido con `make install-alexsh`)
-if [[ -x "${SCRIPT_DIR}/install-alexsh.sh" ]]; then
+if should_manage_user "alexsh" && [[ -x "${SCRIPT_DIR}/install-alexsh.sh" ]]; then
   alex_args=(--embedded)
   [[ "$DRY_RUN" == true ]] && alex_args+=(--dry-run)
   [[ "$SKIP_BUILDS" == true ]] && alex_args+=(--skip-builds)
   INVOKING_USER="$INVOKING_USER" bash "${SCRIPT_DIR}/install-alexsh.sh" "${alex_args[@]}"
 fi
 
-if id omarchy-test >/dev/null 2>&1; then
+if should_manage_user "omarchy-test" && id omarchy-test >/dev/null 2>&1; then
   ot_home="$(getent passwd omarchy-test | cut -d: -f6)"
   if [[ ! -f "$ot_home/.config/hypr/hyprland.lua" && ! -f "$ot_home/.config/hypr/hyprland.conf" ]]; then
     log_change "[CAMBIO] Sembrando entorno default Omarchy Hyprland en 'omarchy-test'..."
@@ -1174,6 +1231,56 @@ fi
 echo ""
 log_info "=== [Capas 05 y 07] Suite Neovim Dual (/z/nvims) y Automatización forkhub ==="
 
+# Sembrar distribuciones Neovim en /z/nvims (rvim, dotfiles-craftzdog:personal -> cvim, nvim2k -> 2kvim)
+if [[ ! -d /z/nvims/rvim/.git ]]; then
+  log_change "[CAMBIO] Clonando robert-flo/rvim en /z/nvims/rvim..."
+  CHANGES=$((CHANGES + 1))
+  if [[ "$DRY_RUN" == false ]]; then
+    sudo -u "$INVOKING_USER" git clone https://github.com/robert-flo/rvim.git /z/nvims/rvim
+    chmod -R g+rwX /z/nvims/rvim
+  fi
+fi
+if [[ ! -d /z/nvims/dotfiles-craftzdog/.git ]]; then
+  log_change "[CAMBIO] Clonando robert-flo/dotfiles-craftzdog (personal) en /z/nvims/dotfiles-craftzdog..."
+  CHANGES=$((CHANGES + 1))
+  if [[ "$DRY_RUN" == false ]]; then
+    sudo -u "$INVOKING_USER" git clone -b personal https://github.com/robert-flo/dotfiles-craftzdog.git /z/nvims/dotfiles-craftzdog
+    sudo -u "$INVOKING_USER" git -C /z/nvims/dotfiles-craftzdog remote add upstream https://github.com/craftzdog/dotfiles.git || true
+    sudo -u "$INVOKING_USER" git -C /z/nvims/dotfiles-craftzdog remote set-url --push upstream DISABLE || true
+    chmod -R g+rwX /z/nvims/dotfiles-craftzdog
+  fi
+fi
+if [[ ! -d /z/nvims/nvim2k/.git ]]; then
+  log_change "[CAMBIO] Clonando 2KAbhishek/nvim2k en /z/nvims/nvim2k..."
+  CHANGES=$((CHANGES + 1))
+  if [[ "$DRY_RUN" == false ]]; then
+    sudo -u "$INVOKING_USER" git clone https://github.com/2KAbhishek/nvim2k.git /z/nvims/nvim2k
+    chmod -R g+rwX /z/nvims/nvim2k
+  fi
+fi
+
+if [[ -d /z/nvims ]]; then
+  if [[ -d /z/nvims/dotfiles-craftzdog/dot_config/nvim && ! -L /z/nvims/cvim ]]; then
+    log_change "[CAMBIO] Enlazando /z/nvims/cvim -> dotfiles-craftzdog/dot_config/nvim..."
+    CHANGES=$((CHANGES + 1))
+    run ln -sfn dotfiles-craftzdog/dot_config/nvim /z/nvims/cvim
+  elif [[ -d /z/nvims/dotfiles-craftzdog/.config/nvim && ! -L /z/nvims/cvim ]]; then
+    log_change "[CAMBIO] Enlazando /z/nvims/cvim -> dotfiles-craftzdog/.config/nvim..."
+    CHANGES=$((CHANGES + 1))
+    run ln -sfn dotfiles-craftzdog/.config/nvim /z/nvims/cvim
+  fi
+  if [[ -d /z/nvims/nvim2k && ! -L /z/nvims/2kvim ]]; then
+    log_change "[CAMBIO] Enlazando /z/nvims/2kvim -> nvim2k..."
+    CHANGES=$((CHANGES + 1))
+    run ln -sfn nvim2k /z/nvims/2kvim
+  fi
+  if [[ -d /z/nvims/rvim && ! -L /z/nvims/nvim ]]; then
+    log_change "[CAMBIO] Enlazando /z/nvims/nvim -> rvim..."
+    CHANGES=$((CHANGES + 1))
+    run ln -sfn rvim /z/nvims/nvim
+  fi
+fi
+
 for nv_bin in nvim rvim cvim 2kvim; do
   install_sys_file "/usr/local/bin/${nv_bin}" "0755" "root:root"
 done
@@ -1197,10 +1304,15 @@ fi
 
 if [[ "$DRY_RUN" == false ]]; then
   systemctl daemon-reload
-  for unit_en in forkhub.timer niri-update.timer vpn-update.timer z-perms.service z-perms.timer z-drive-perms.timer \
-                 android-sdk-perms.timer android-projects-perms.timer sandbox-btrfs-boot-reset.service \
-                 rclone-gdrive-mount.service sync-tries-watcher.service \
-                 sync-tries.timer sync-vaughan.timer sync-idalia.timer sync-uploads-gracie.timer; do
+  SYSTEMD_UNITS=(
+    forkhub.timer niri-update.timer z-perms.service z-perms.timer z-drive-perms.timer
+    android-sdk-perms.timer android-projects-perms.timer
+    rclone-gdrive-mount.service sync-tries-watcher.service
+    sync-tries.timer sync-vaughan.timer sync-idalia.timer sync-uploads-gracie.timer
+  )
+  should_manage_user "alexsh" && SYSTEMD_UNITS+=(vpn-update.timer)
+  should_manage_user "sandbox" && SYSTEMD_UNITS+=(sandbox-btrfs-boot-reset.service)
+  for unit_en in "${SYSTEMD_UNITS[@]}"; do
     if ! systemctl is-enabled --quiet "$unit_en" 2>/dev/null; then
       log_change "[CAMBIO] Habilitando unidad systemd $unit_en..."
       CHANGES=$((CHANGES + 1))
