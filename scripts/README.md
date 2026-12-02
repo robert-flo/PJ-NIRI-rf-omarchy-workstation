@@ -4,7 +4,7 @@ Este directorio contiene los módulos, asistentes y herramientas operativas suby
 
 > [!NOTE]
 > **Puerta de Entrada Canónica:**
-> No es necesario invocar manualmente los scripts de estos subdirectorios para tareas comunes. Utiliza la interfaz estandarizada del [`Makefile`](file:///home/rollo/Work/tries/2026-11-08-robert-flo-PJ-NIRI-rf-omarchy-workstation/Makefile) en la raíz del repositorio (`make install`, `make converge`, `make doctor`, etc.). Consulta [[07.5 - Catalogo y Manual de Herramientas CLI del Playbook]] para el catálogo detallado.
+> No es necesario invocar manualmente los scripts de estos subdirectorios para tareas comunes. Utiliza la interfaz estandarizada del [`Makefile`](../Makefile) en la raíz del repositorio (`make install`, `make converge`, `make doctor`, etc.). Consulta [[07.5 - Catalogo y Manual de Herramientas CLI del Playbook]] para el catálogo detallado.
 
 ---
 
@@ -12,7 +12,10 @@ Este directorio contiene los módulos, asistentes y herramientas operativas suby
 
 ### 1. `scripts/omarchy-onboarding/`
 * **`onboard-machine.sh`**: Asistente de onboarding en 4 etapas para incorporar cualquier máquina Arch Linux en Modo PADRE (DEV) o Modo HIJA (Cliente). Expuesto como CLI global `/usr/local/bin/omarchy-onboard` y vía `make install` / `make install-padre` / `make install-hija`.
-* **`converge-workstation.sh`**: Script de convergencia directa de capas 01 a 07. Aplica configuración de forma estrictamente idempotente. Expuesto vía `make converge` y `make audit` (`--dry-run`).
+* **`converge-workstation.sh`**: Script de convergencia directa de capas 01 a 07. Aplica configuración de forma estrictamente idempotente y no-destructiva, creando cuentas nuevas sin `/etc/skel` vía `lib-user-provisioning.sh`. Expuesto vía `make converge` y `make audit` (`--dry-run`).
+* **`lib-user-provisioning.sh`**: Helper compartido (`source`) para provisión de usuarios sin `/etc/skel` (`useradd -M` + home vacío `0700`) y wipe/regeneración segura preservando UID/GID (`user@<uid>.service` + espera a 0 procesos, sin `userdel`).
+* **`regen-user.sh`**: Punto de entrada explícito para regenerar desde cero el `$HOME` de una cuenta o del lote desechable completo con re-aprovisionamiento canónico. Expuesto vía `make regen-user USER=<u>` y `make regen-test-users`.
+* **`install-alexsh.sh`**: Instalador integral e idempotente del perfil aislado `alexsh` (`quickshell-dots`), integrado al helper compartido para creación y `--wipe`. Expuesto vía `make install-alexsh`.
 * **`ci-idempotencia.sh`**: Suite de validación de inocuidad e idempotencia estricta. Expuesto vía `make test-idempotence`.
 
 ### 2. `scripts/secrets/`
