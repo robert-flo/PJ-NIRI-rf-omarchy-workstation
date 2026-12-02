@@ -493,6 +493,153 @@ else
   fallo "flag sin argumento devolvió exit ${rc_missing_val}, se esperaba 2"
 fi
 
+CONVERGE_SCRIPT="${REPO}/scripts/omarchy-onboarding/converge-workstation.sh"
+ALEXSH_SCRIPT="${REPO}/scripts/omarchy-onboarding/install-alexsh.sh"
+
+echo "[12] Convergencia unificada sin useradd -m + helper compartido + nyxuri-legacy en Chezmoi"
+if grep -qE '^[[:space:]]*(run[[:space:]]+)?useradd[[:space:]].*[[:space:]]-m([[:space:]]|$)' "${CONVERGE_SCRIPT}"; then
+  fallo "converge-workstation.sh aún invoca useradd -m"
+else
+  ok "converge-workstation.sh no contiene invocaciones a useradd -m"
+fi
+if grep -q 'lib-user-provisioning\.sh' "${CONVERGE_SCRIPT}"; then
+  ok "converge-workstation.sh carga lib-user-provisioning.sh"
+else
+  fallo "converge-workstation.sh no carga lib-user-provisioning.sh"
+fi
+if grep -q 'up_create_user_no_skel' "${CONVERGE_SCRIPT}"; then
+  ok "converge-workstation.sh delega creación en up_create_user_no_skel"
+else
+  fallo "converge-workstation.sh no usa up_create_user_no_skel"
+fi
+if grep -qE 'wu.*==.*"alexsh"' "${CONVERGE_SCRIPT}"; then
+  fallo "converge-workstation.sh aún mantiene bifurcación especial para alexsh"
+else
+  ok "converge-workstation.sh eliminó la bifurcación especial de alexsh"
+fi
+if grep -E '^DOTFILES_USERS=' "${CONVERGE_SCRIPT}" | grep -qw 'nyxuri-legacy'; then
+  ok "DOTFILES_USERS incluye nyxuri-legacy para chezmoi apply"
+else
+  fallo "DOTFILES_USERS no incluye nyxuri-legacy"
+fi
+
+echo "[13] install-alexsh.sh integrado al helper compartido (sin useradd -m ni loginctl terminate-user)"
+if grep -qE '^[[:space:]]*(run[[:space:]]+)?useradd[[:space:]].*[[:space:]]-m([[:space:]]|$)' "${ALEXSH_SCRIPT}"; then
+  fallo "install-alexsh.sh invoca useradd -m"
+else
+  ok "install-alexsh.sh no invoca useradd -m"
+fi
+if grep -q 'loginctl terminate-user' "${ALEXSH_SCRIPT}"; then
+  fallo "install-alexsh.sh aún usa loginctl terminate-user sin espera"
+else
+  ok "install-alexsh.sh eliminó loginctl terminate-user"
+fi
+if grep -q 'up_create_user_no_skel' "${ALEXSH_SCRIPT}" && grep -q 'up_wipe_and_recreate_home' "${ALEXSH_SCRIPT}"; then
+  ok "install-alexsh.sh delega creación y --wipe en el helper compartido"
+else
+  fallo "install-alexsh.sh no delega creación y --wipe en el helper compartido"
+fi
+
+# Stubs extra para ejecutar install-alexsh.sh en --dry-run completamente aislado
+cat > "${STUB_BIN}/pacman" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+cat > "${STUB_BIN}/sudo" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+cat > "${STUB_BIN}/timedatectl" <<'EOF'
+#!/usr/bin/env bash
+echo "UTC"
+EOF
+cat > "${STUB_BIN}/getcap" <<'EOF'
+#!/usr/bin/env bash
+echo "/usr/bin/intel_gpu_top cap_perfmon=ep"
+EOF
+cat > "${STUB_BIN}/rsync" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+cat > "${STUB_BIN}/mise" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+chmod +x "${STUB_BIN}/pacman" "${STUB_BIN}/sudo" "${STUB_BIN}/timedatectl" "${STUB_BIN}/getcap" "${STUB_BIN}/rsync" "${STUB_BIN}/mise"
+
+echo "[14] Funcional: install-alexsh.sh sin --wipe es inocuo y preserva home existente"
+reset_state
+mkdir -p "${HOME_ROOT}/alexsh"
+printf 'keep-alexsh\n' > "${HOME_ROOT}/alexsh/important.lua"
+out_alex_nowipe="$(INVOKING_USER="rollo" bash "${ALEXSH_SCRIPT}" --dry-run --skip-builds 2>&1)"
+if [[ -f "${HOME_ROOT}/alexsh/important.lua" ]]; then
+  ok "sin --wipe preservó /home/alexsh existente"
+else
+  fallo "sin --wipe alteró /home/alexsh"
+fi
+if printf '%s\n' "${out_alex_nowipe}" | grep -qE 'rm -rf|systemctl stop user@'; then
+  fallo "sin --wipe planeó acciones destructivas: ${out_alex_nowipe}"
+else
+  ok "sin --wipe no ejecuta ni planea wipe/stop"
+fi
+
+echo "[15] Funcional: install-alexsh.sh --wipe delega al helper (sesión activa aborta; manager pasa en --dry-run)"
+reset_state
+cat > "${SESSIONS_DB}" <<'EOF'
+12 1010 alexsh seat0 2040 user tty4 no -
+EOF
+set +e
+out_alex_active="$(INVOKING_USER="rollo" bash "${ALEXSH_SCRIPT}" --wipe --dry-run --skip-builds 2>&1)"
+rc_alex_active=$?
+set -e
+if [[ $rc_alex_active -ne 0 ]]; then
+  ok "install-alexsh --wipe abortó ante sesión interactiva activa (exit ${rc_alex_active})"
+else
+  fallo "install-alexsh --wipe NO abortó con sesión activa: ${out_alex_active}"
+fi
+if [[ -f "${HOME_ROOT}/alexsh/important.lua" ]]; then
+  ok "home de alexsh intacto tras aborto por sesión activa"
+else
+  fallo "home de alexsh fue modificado tras aborto"
+fi
+
+reset_state
+cat > "${SESSIONS_DB}" <<'EOF'
+11 1010 alexsh - 910 manager - no -
+EOF
+out_alex_wipe_dry="$(INVOKING_USER="rollo" bash "${ALEXSH_SCRIPT}" --wipe --dry-run --skip-builds 2>&1)"
+if printf '%s\n' "${out_alex_wipe_dry}" | grep -q 'systemctl stop user@1010\.service'; then
+  ok "install-alexsh --wipe delegó parada ordenada user@1010.service"
+else
+  fallo "install-alexsh --wipe no delegó parada ordenada: ${out_alex_wipe_dry}"
+fi
+if printf '%s\n' "${out_alex_wipe_dry}" | grep -q "install -d -m 0700 -o 1010 -g 1010 ${HOME_ROOT}/alexsh"; then
+  ok "install-alexsh --wipe planeó recreación vacía 0700 preservando UID:GID 1010:1010"
+else
+  fallo "install-alexsh --wipe no planeó recreación 0700 UID:GID: ${out_alex_wipe_dry}"
+fi
+if [[ -f "${HOME_ROOT}/alexsh/important.lua" ]]; then
+  ok "install-alexsh --wipe --dry-run no borró archivos reales"
+else
+  fallo "install-alexsh --wipe --dry-run borró archivos reales"
+fi
+
+# Caso cuenta nueva alexsh inexistente en passwd
+reset_state
+PASSWD_NO_ALEX="${W}/state/passwd_no_alex.txt"
+grep -v '^alexsh:' "${PASSWD_DB}" > "${PASSWD_NO_ALEX}"
+out_alex_new="$(TEST_PASSWD_DB="${PASSWD_NO_ALEX}" INVOKING_USER="rollo" bash "${ALEXSH_SCRIPT}" --dry-run --skip-builds 2>&1)"
+if printf '%s\n' "${out_alex_new}" | grep -q '\[DRY-RUN\] useradd -M '; then
+  ok "install-alexsh (cuenta nueva) usa helper con useradd -M"
+else
+  fallo "install-alexsh (cuenta nueva) no reportó useradd -M: ${out_alex_new}"
+fi
+if printf '%s\n' "${out_alex_new}" | grep -q 'useradd .*-m '; then
+  fallo "install-alexsh (cuenta nueva) usó useradd -m"
+else
+  ok "install-alexsh (cuenta nueva) nunca usa useradd -m"
+fi
+
 echo ""
 if [[ $FALLOS -eq 0 ]]; then
   echo "RESULTADO: OK (todas las pruebas pasaron)"
