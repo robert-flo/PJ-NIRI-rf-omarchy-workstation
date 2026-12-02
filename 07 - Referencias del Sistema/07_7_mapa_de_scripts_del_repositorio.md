@@ -132,7 +132,7 @@ scripts/
 ```mermaid
 flowchart LR
     subgraph MAKE["Makefile raíz (make/*.mk)"]
-        M_INST["install / install-padre / install-hija / install-clavis / install-alexsh"]
+        M_INST["install / install-padre / install-hija / install-clavis / install-clavis-fast / install-alexsh"]
         M_CONV["converge / audit"]
         M_IDEM["test-idempotence"]
         M_SEC["secrets / lock-secrets / test-secrets"]
@@ -294,12 +294,13 @@ Al revisar el código línea por línea saltan a la vista estos solapamientos ac
   - **Etapa 1:** Instala `acl` y `git`, asegura `$ZROOT` (`2770 root:wheel` + ACLs), agrega y firma la clave GPG de `[omarchy-personal]` (retirando la vieja), crea `/etc/pacman.d/omarchy-personal.conf`, el flag `omarchy-personal-dev.flag` (solo PADRE) y el hook `pre-refresh-pacman.d/10-omarchy-personal`, converge `pacman.conf` y corre `pacman -Sy`.
   - **Etapa 2 (bifurcación por rol):** En **PADRE** clona `/z/pj-omarchy`, inicializa con `./pj listo` (o parsea `proyecto.yml` / `clone-repos.sh`), reconcilia permisos/ACLs/`safe.directory`, crea symlinks `/z/fo-omarchy` y `/z/fork-docs` y activa Modo Live con `omarchy dev link --no-reboot`. En **HIJA** corre `omarchy update`, `omarchy provision user --force`, `omarchy reinstall pkgs` y `omarchy refresh herdr`.
   - **Etapa 3:** Verifica paquetes `omarchy*`, repo `[omarchy-personal]` y `omarchy dev status`. Si se pasó `--full`, encadena `converge-workstation.sh`.
-- **Quién lo invoca:** `make install`, `make install-padre` (`--padre --full`), `make install-hija` (`--hija --full`), `ci-idempotencia.sh`, symlink `/usr/local/bin/omarchy-onboard` o manual.
-- **A quién llama:** `scripts/forkhub/forkhub` (`upstream`, `sync-upstream --all`), `scripts/secrets/desbloquear-secretos.sh` (si falta `gh auth` en terminal interactiva), `scripts/omarchy-onboarding/converge-workstation.sh` (con `--full`) y `$WORKSPACE_DIR/pj listo` o `clone-repos.sh`.
+- **Quién lo invoca:** `make install`, `make install-padre` (`--padre --full`), `make install-hija` (`--hija --full`), `make install-clavis` (`--padre --full --only-user niri`), `ci-idempotencia.sh`, symlink `/usr/local/bin/omarchy-onboard` o manual.
+- **A quién llama:** `scripts/forkhub/forkhub` (`upstream`, `sync-upstream --all`), `scripts/secrets/desbloquear-secretos.sh` (si falta `gh auth` en terminal interactiva), `scripts/omarchy-onboarding/converge-workstation.sh` (con `--full`, propagando `--only-user`) y `$WORKSPACE_DIR/pj listo` o `clone-repos.sh`.
 - **Flags y opciones:**
   - `--padre`, `--dev`: selecciona rol PADRE (si no se pasa rol, pregunta interactivamente `1` o `2`).
   - `--hija`, `--client`, `--hijas`: selecciona rol HIJA.
   - `--users "<u1 u2...>"`: usuarios adicionales a validar/aprovisionar.
+  - `--only-user <user>`: con `--full`, converge todas las capas (01–07) con paridad 100 % creando y aprovisionando un único perfil de escritorio (ej. `niri`).
   - `--skip-fork-sync`: omite la auditoría y sincronización previa de forks.
   - `--full`: al terminar el onboarding ejecuta `converge-workstation.sh` (heredando `--dry-run` si aplica).
   - `-n`, `--dry-run`: simula sin modificar el sistema ni requerir `root`.
@@ -315,13 +316,14 @@ Al revisar el código línea por línea saltan a la vista estos solapamientos ac
   - `--skip-builds`: salta compilaciones pesadas de `niri-edge`, `key-cli` y las tres variantes de `quickshell`.
   - `--unlock-secrets`, `--secrets`: fuerza el desbloqueo del bundle `secrets.tar.gz.age`.
   - `--non-interactive`, `--batch`, `-y`: ejecución desatendida sin prompts de contraseñas (usa el hash del admin como respaldo).
+  - `--only-user <user>`: converge todas las capas (01–07) con paridad 100 % pero creando y aprovisionando únicamente el usuario indicado (omite otros perfiles, amnésicos y builds de variantes no usadas).
   - `-h`, `--help`: muestra ayuda.
 - **Variables de entorno:** `BUILD_DIR` (default `/opt/src`), `OMARCHY_PATH` (default `/z/fo-omarchy`), `SUDO_USER`, `USER`, `TMPDIR`.
 
 #### `scripts/omarchy-onboarding/install-clavis.sh`
-- **Qué hace:** Instala y converge de forma idempotente el entorno completo de **Clavis Shell + Niri Edge** enfocado en el usuario `niri` (o `--user <nombre>`): usuario/grupos/sudoers, paquetes repo y AUR sin conflictos (`quickshell`/`quickshell-git`, `mpvpaper`), `/z/rf-dotfiles` y `/z/wallpaper-collection`, compilación e instalación de `niri-edge`, `key-cli`, Clavis Shell (`/usr`), `clavis-fish-theme`, `prompt`, tema MacTahoe + defaults de sistema, `chezmoi apply`, paleta Matugen, `clavis/outputs.kdl`, `gsettings`, servicios de usuario Clavis, `niri-update.timer`, SDDM y definiciones `forkhub` de Clavis.
-- **Quién lo invoca:** `make install-clavis` (`make/install.mk`), `converge-workstation.sh` (Capa 4.1–4.4 con `--embedded`) o manual con `sudo`.
-- **Flags y opciones:** `-n`/`--dry-run`, `--skip-builds`, `--wipe` (recrea `$HOME` limpio para Chezmoi solo sin sesión activa), `--user <nombre>`, `--embedded`, `-h`/`--help`.
+- **Qué hace:** Instala y converge de forma idempotente el entorno gráfico de **Clavis Shell + Niri Edge** enfocado en el usuario `niri` (o `--user <nombre>`): usuario/grupos/sudoers, paquetes repo y AUR sin conflictos (`quickshell`/`quickshell-git`, `mpvpaper`), `/z/rf-dotfiles` y `/z/wallpaper-collection`, compilación e instalación de `niri-edge`, `key-cli`, Clavis Shell (`/usr`), `clavis-fish-theme`, `prompt`, tema MacTahoe + defaults de sistema, `chezmoi apply` (salvo `--skip-chezmoi`), paleta Matugen, `clavis/outputs.kdl`, `gsettings`, servicios de usuario Clavis, `niri-update.timer`, SDDM y definiciones `forkhub` de Clavis.
+- **Quién lo invoca:** `make install-clavis-fast` (`make/install.mk`), `converge-workstation.sh` (Capa 4.1–4.4 con `--embedded --skip-chezmoi`, usado tanto por `make install` como por `make install-clavis`) o manual con `sudo`.
+- **Flags y opciones:** `-n`/`--dry-run`, `--skip-builds`, `--skip-chezmoi`, `--wipe` (recrea `$HOME` limpio para Chezmoi solo sin sesión activa), `--user <nombre>`, `--embedded`, `-h`/`--help`.
 
 #### `scripts/omarchy-onboarding/install-alexsh.sh`
 - **Qué hace:** Instala y converge de forma idempotente el perfil aislado `alexsh` (`robert-flo/quickshell-dots`, rama `personal` — ADR 0024): usuario sin `/etc/skel` (`useradd -M`), paquetes repo/AUR sin conflictos, migración en 2 etapas a `hyprland-git` + `hyprlock-git` + `omarchy-hyprland-titlebars-git`, compilación de `cursorshape.so`, 13 symlinks + `hardware.lua` con `TZ`, iconos `Suru++-Asprómauros`, releases `v1.0` (pixel-art + 1080p/4K), Codex/Claude (`mise` + `extras/ai-config/install.sh`), helper VPN (`vpn-update.timer`), SDDM Rice canónico y `forkhub`.

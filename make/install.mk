@@ -2,7 +2,7 @@
 # 🚀 INSTALL — Instalación, convergencia, auditoría e idempotencia
 # ═══════════════════════════════════════════════════════════════════════════
 
-.PHONY: install install-padre install-hija install-alexsh install-clavis converge audit test-idempotence
+.PHONY: install install-padre install-hija install-alexsh install-clavis install-clavis-fast converge audit test-idempotence
 
 install: install-padre ## [Instalación] Instalación integral completa en Modo PADRE (Full 4 Etapas)
 
@@ -15,7 +15,10 @@ install-hija: ## [Instalación] Instalación integral completa en Modo HIJA (Ful
 install-alexsh: ## [Instalación] Instala o converge únicamente el perfil alexsh (quickshell-dots completo)
 	$(EXEC) sudo ./scripts/omarchy-onboarding/install-alexsh.sh
 
-install-clavis: ## [Instalación] Instala o converge Clavis Shell + Niri para el usuario niri
+install-clavis: ## [Instalación] Instalación integral completa (paridad 100% con make install) para el usuario único niri (Clavis)
+	$(EXEC) sudo ./scripts/omarchy-onboarding/onboard-machine.sh --padre --full --only-user niri
+
+install-clavis-fast: ## [Instalación] Instala o converge solo el escritorio gráfico Clavis + Niri para el usuario niri (rápido)
 	$(EXEC) sudo ./scripts/omarchy-onboarding/install-clavis.sh
 
 converge: ## [Instalación] Aplica convergencia directa de capas 01-07 (Rápido / Idempotente)

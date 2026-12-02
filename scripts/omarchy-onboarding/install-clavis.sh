@@ -31,6 +31,7 @@ BUILD_DIR="${BUILD_DIR:-/opt/src}"
 TARGET_USER="niri"
 DRY_RUN=false
 SKIP_BUILDS=false
+SKIP_CHEZMOI=false
 WIPE_HOME=false
 EMBEDDED=false
 
@@ -42,6 +43,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-builds)
       SKIP_BUILDS=true
+      shift
+      ;;
+    --skip-chezmoi)
+      SKIP_CHEZMOI=true
       shift
       ;;
     --wipe)
@@ -68,6 +73,7 @@ Uso:
 Opciones:
   -n, --dry-run    Simula y audita sin modificar el sistema
   --skip-builds    Omite la compilación de niri-edge, key-cli, Clavis y prompts
+  --skip-chezmoi   Omite el bloque de Chezmoi/post-aprovisionamiento (usado por converge-workstation.sh)
   --wipe           Vacía y regenera /home/<user> desde cero con Chezmoi (sin sesión activa)
   --user <nombre>  Usuario objetivo de Clavis (default: niri)
   --embedded       Modo invocado desde converge-workstation.sh (omite banner final)
@@ -620,7 +626,7 @@ fi
 # ==============================================================================
 # 6. Dotfiles de 'niri' vía Chezmoi y post-aprovisionamiento Clavis
 # ==============================================================================
-if id "$TARGET_USER" >/dev/null 2>&1; then
+if [[ "$SKIP_CHEZMOI" == false ]] && id "$TARGET_USER" >/dev/null 2>&1; then
   TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
   TARGET_UID="$(id -u "$TARGET_USER")"
 
