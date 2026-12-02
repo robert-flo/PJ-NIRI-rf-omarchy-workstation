@@ -13,7 +13,7 @@ date: 2026-12-01
 
 > [!NOTE]
 > **Navegación:**
-> * Siguiente: [[01.1 - Sudo sin Contrasena (Passwordless Sudo)|01.1 — Sudo sin Contraseña (Passwordless Sudo)]]
+> * Siguiente: [[01_1_sudo_sin_contrasena|01.1 — Sudo sin Contraseña (Passwordless Sudo)]]
 > * Volver a: [[00_0_mapa_general_del_sistema|Índice General (MOC)]]
 
 Esta máquina trabaja con varias cuentas y perfiles separados a propósito: así podés tener tu escritorio diario tranquilo, probar otros entornos y combinar compositores distintos (Niri y Hyprland) sin que unos dotfiles se metan con los de otros ni te toque arreglar desórdenes a mano.
@@ -132,7 +132,7 @@ Todas las cuentas principales de la flota (y las de prueba bajo demanda) compart
 wheel, audio, video, input, storage, kvm, adbusers (+ optical, lp, scanner)
 ```
 
-* **`wheel`**: Da acceso a `sudo` sin pedir contraseña a cada rato mediante reglas en `/etc/sudoers.d/04_<usuario>` (ver [[01.1 - Sudo sin Contrasena (Passwordless Sudo)|01.1 — Sudo sin Contraseña]]) y habilita el acceso a las carpetas compartidas multiusuario.
+* **`wheel`**: Da acceso a `sudo` sin pedir contraseña a cada rato mediante reglas en `/etc/sudoers.d/04_<usuario>` (ver [[01_1_sudo_sin_contrasena|01.1 — Sudo sin Contraseña]]) y habilita el acceso a las carpetas compartidas multiusuario.
 * **`video` y `input`**: Dejan que el compositor Wayland capture teclado y ratón directo, además de manejar brillo y aceleración por hardware (DRM/KMS).
 * **`audio`**: Acceso directo a PipeWire / WirePlumber.
 * **`kvm`**: Virtualización acelerada por CPU/GPU para el Android Emulator (AVD) sin necesitar root.
@@ -181,7 +181,7 @@ flowchart TD
 
 ## 🔗 Próximos Pasos
 
-- [[01.1 - Sudo sin Contrasena (Passwordless Sudo)|➡️ Configuración de Privilegios: Sudo sin Contraseña]]
+- [[01_1_sudo_sin_contrasena|➡️ Configuración de Privilegios: Sudo sin Contraseña]]
 - [[01.3 - Creacion de Usuarios y Cuentas de Sistema|➡️ Procedimiento de Creación de Usuarios]]
 - [[02.1 - Directorio Compartido (z) y Permisos ACL|➡️ Configuración del Pool Compartido /z/]]
 - [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-test)|➡️ Validación en Usuario Limpio (Testbench)]]

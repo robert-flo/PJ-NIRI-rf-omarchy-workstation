@@ -116,7 +116,7 @@ PJ-NIRI-rf-omarchy-workstation/
 │   ├── 00_0_mapa_general_del_sistema.md
 │   └── 00_1_topologia_de_usuarios_y_perfiles.md
 ├── 01 - Core del Sistema/
-│   ├── 01.1 - Sudo sin Contrasena (Passwordless Sudo).md
+│   ├── 01_1_sudo_sin_contrasena.md
 │   ├── 01.2 - Hardware y Graficos (Fix Parpadeo Intel i915).md
 │   ├── 01.3 - Creacion de Usuarios y Cuentas de Sistema.md
 │   ├── 01.4 - Display Manager y Sesiones SDDM (Herald OS).md
