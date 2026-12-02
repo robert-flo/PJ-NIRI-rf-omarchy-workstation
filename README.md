@@ -29,7 +29,10 @@ El `Makefile` centraliza el ciclo de vida completo de la estación de trabajo:
 # --- Instalación y Despliegue ---
 make install          # Instalación integral completa en Modo PADRE (Full 4 Etapas + Capas 01 a 07)
 make install-hija     # Instalación integral completa en Modo HIJA (Cliente / Producción)
-make converge         # Aplica convergencia directa de capas 01-07 (Rápido, desatendido e idempotente)
+make install-alexsh   # Instala o converge el perfil aislado alexsh (no-destructivo sin --wipe)
+make converge         # Aplica convergencia directa de capas 01-07 (Rápido, desatendido, idempotente y no-destructivo)
+make regen-user USER=<u> # Regenera en limpio el $HOME de <u> sin /etc/skel preservando UID/GID (FORCE=1, DRY_RUN=1)
+make regen-test-users # Regenera en limpio el lote desechable con una única convergencia final (DRY_RUN=1)
 make audit            # Simula y audita todas las capas sin tocar el sistema (--dry-run)
 make test-idempotence # Valida inocuidad e idempotencia estricta en el sistema
 

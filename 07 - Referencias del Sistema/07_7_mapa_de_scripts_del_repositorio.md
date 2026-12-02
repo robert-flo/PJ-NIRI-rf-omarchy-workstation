@@ -38,10 +38,14 @@ scripts/
 ├── README.md                                 (38 lín.)  Resumen operativo del directorio
 ├── validate_vault.py                         (133 lín.) Validador de frontmatter, wikilinks y fences del vault
 │
-├── omarchy-onboarding/                       Bootstrap de máquinas (PADRE/HIJA) y convergencia de capas 01-07
-│   ├── README.md                             (30 lín.)
+├── omarchy-onboarding/                       Bootstrap de máquinas (PADRE/HIJA), convergencia y regeneración de usuarios
+│   ├── README.md                             (49 lín.)
 │   ├── onboard-machine.sh                    (1207 lín.) Onboarding en 4 etapas (sudoers, pacman, forkhub, rol)
-│   ├── converge-workstation.sh               (1508 lín.) Convergencia idempotente de capas 01 a 07
+│   ├── converge-workstation.sh               (1417 lín.) Convergencia idempotente de capas 01 a 07 (zero-/etc/skel vía helper)
+│   ├── lib-user-provisioning.sh              (532 lín.)  Helper compartido (`source`): `useradd -M` sin `/etc/skel` y wipe seguro preservando UID/GID
+│   ├── regen-user.sh                         (213 lín.)  Regeneración explícita (`make regen-user` / `make regen-test-users`)
+│   ├── install-alexsh.sh                     (794 lín.)  Instalador integral e idempotente del perfil `alexsh` (`quickshell-dots`, `--wipe` vía helper)
+│   ├── pkgbuilds/omarchy-hyprland-titlebars-git/PKGBUILD PKGBUILD parcheado para `hyprland-git`
 │   └── ci-idempotencia.sh                    (150 lín.)  Suite de idempotencia e inocuidad (--dry-run)
 │
 ├── forkhub/                                  Gestión declarativa de flota de forks y repos bare
@@ -129,8 +133,9 @@ scripts/
 ```mermaid
 flowchart LR
     subgraph MAKE["Makefile raíz (make/*.mk)"]
-        M_INST["install / install-padre / install-hija"]
+        M_INST["install / install-padre / install-hija / install-alexsh"]
         M_CONV["converge / audit"]
+        M_REGEN["regen-user / regen-test-users"]
         M_IDEM["test-idempotence"]
         M_SEC["secrets / lock-secrets / test-secrets"]
         M_FORK["forks / forks-sync / forks-audit"]
@@ -154,6 +159,8 @@ flowchart LR
     subgraph CORE["Scripts principales en scripts/"]
         ONB["omarchy-onboarding/onboard-machine.sh"]
         CONV["omarchy-onboarding/converge-workstation.sh"]
+        ALEX["omarchy-onboarding/install-alexsh.sh"]
+        REGEN["omarchy-onboarding/regen-user.sh"]
         CI["omarchy-onboarding/ci-idempotencia.sh"]
         VAL["validate_vault.py"]
         DESB["secrets/desbloquear-secretos.sh"]
@@ -170,7 +177,9 @@ flowchart LR
     end
 
     M_INST --> ONB
+    M_INST -->|"install-alexsh"| ALEX
     M_CONV --> CONV
+    M_REGEN --> REGEN
     M_IDEM --> CI
     M_SEC --> DESB
     M_SEC --> CIF
@@ -203,8 +212,15 @@ flowchart LR
 ```mermaid
 flowchart TD
     subgraph ONBOARD["omarchy-onboarding/"]
+        UPLIB["lib-user-provisioning.sh"]
         CI2["ci-idempotencia.sh"] -->|"--dry-run --padre / --hija"| ONB2["onboard-machine.sh"]
         ONB2 -->|"--full"| CONV2["converge-workstation.sh"]
+        CONV2 -->|"source"| UPLIB
+        CONV2 -->|"Capa 4.7 --embedded"| ALEX2["install-alexsh.sh"]
+        ALEX2 -->|"source"| UPLIB
+        REGEN2["regen-user.sh"] -->|"source"| UPLIB
+        REGEN2 -->|"USER=alexsh"| ALEX2
+        REGEN2 -->|"otros / --test-users"| CONV2
     end
 
     subgraph SECRETS["secrets/"]
@@ -303,10 +319,10 @@ Al revisar el código línea por línea saltan a la vista estos solapamientos ac
   - `-h`, `--help`: muestra ayuda.
 - **Variables de entorno:** `ZROOT` (default `/z`), `OMARCHY_WORKSPACE_DIR` (default `$ZROOT/pj-omarchy`), `DEV_DIR` (default `$ZROOT/fo-omarchy`), `PACMAN_CONF` (`/etc/pacman.conf`), `PACMAN_D` (`/etc/pacman.d`), `SUDOERS_D` (`/etc/sudoers.d`), `FORKHUB_CONF_DIR` (`/etc/forkhub/repos.d`), `SKIP_FORK_SYNC` (`false`), `SUDO_USER`, `TMPDIR`.
 
-#### `scripts/omarchy-onboarding/converge-workstation.sh` (~1508 líneas)
-- **Qué hace:** Converge de forma idempotente las capas 01 a 07 completas de la workstation leyendo espejos de `assets/system/` y paquetes de `/z/rf-dotfiles/.chezmoidata/packages.json`: sudoers + `zz_04_<admin>`, secretos `age`, fix `i915.conf` + `mkinitcpio -P`, `/etc/skel`, 10 usuarios estándar (`niri`, `niri-classic`, `niri-upstream`, `niri-test`, `nyxuri`, `nyxuri-test`, `nyxuri-legacy`, `omarchy-test`, `hyde`, `alexsh`) + amnésicos (`guest`, `sandbox`), SDDM tema Rice, directorios `/z*` y `/opt/android-sdk`, clones `/z/rf-dotfiles` y `/z/wallpaper-collection`, watchers de permisos, `synchub` + `sync-stack` + `rclone`, paquetes oficiales/personales/AUR + SDK Android, compilación de `niri-edge`/`key-cli`/`quickshell` (Clavis, Classic, Upstream)/`clavis-fish-theme`/`my_zsh_prompt`, MacTahoe, Nyxuri (Edge + Stable), `alexsh`, `chezmoi apply`, wrappers Neovim, `forkhub`, symlink `omarchy-onboard` y habilitación de timers `systemd`.
-- **Quién lo invoca:** `make converge`, `make audit` (`--dry-run`), `onboard-machine.sh --full` o manual con `sudo`.
-- **A quién llama:** `scripts/secrets/desbloquear-secretos.sh` (si `--unlock-secrets` o faltan `/etc/rclone/rclone.conf` o `~/.ssh/id_ed25519`, fuera de `--dry-run`), además de utilidades del sistema (`pacman`, `yay`, `chezmoi`, `cargo`, `cmake`, `systemctl`, `udevadm`, etc.).
+#### `scripts/omarchy-onboarding/converge-workstation.sh` (~1417 líneas)
+- **Qué hace:** Converge de forma idempotente y no-destructiva las capas 01 a 07 completas de la workstation leyendo espejos de `assets/system/` y paquetes de `/z/rf-dotfiles/.chezmoidata/packages.json`: sudoers + `zz_04_<admin>`, secretos `age`, fix `i915.conf` + `mkinitcpio -P`, `/etc/skel` intacto, provisión unificada sin `/etc/skel` (`up_create_user_no_skel`) para los 10 perfiles estándar (`niri`, `niri-classic`, `niri-upstream`, `niri-test`, `nyxuri`, `nyxuri-test`, `nyxuri-legacy`, `omarchy-test`, `hyde`, `alexsh`) y amnésicos (`guest`, `sandbox`), SDDM tema Rice, directorios `/z*` y `/opt/android-sdk`, clones `/z/rf-dotfiles` y `/z/wallpaper-collection`, watchers de permisos, `synchub` + `sync-stack` + `rclone`, paquetes oficiales/personales/AUR + SDK Android, compilación de `niri-edge`/`key-cli`/`quickshell` (Clavis, Classic, Upstream)/`clavis-fish-theme`/`my_zsh_prompt`, MacTahoe, Nyxuri (Edge + Stable), delegación de `alexsh` a `install-alexsh.sh --embedded`, `chezmoi apply` (incluyendo `nyxuri-legacy`), wrappers Neovim, `forkhub`, symlink `omarchy-onboard` y habilitación de timers `systemd`.
+- **Quién lo invoca:** `make converge`, `make audit` (`--dry-run`), `onboard-machine.sh --full`, `regen-user.sh` (re-aprovisionamiento post-wipe) o manual con `sudo`.
+- **A quién llama:** Hace `source` de `scripts/omarchy-onboarding/lib-user-provisioning.sh`; invoca `scripts/omarchy-onboarding/install-alexsh.sh` (`--embedded`), `scripts/secrets/desbloquear-secretos.sh` (si `--unlock-secrets` o faltan `/etc/rclone/rclone.conf` o `~/.ssh/id_ed25519`, fuera de `--dry-run`) y utilidades del sistema (`pacman`, `yay`, `chezmoi`, `cargo`, `cmake`, `systemctl`, `udevadm`, etc.).
 - **Flags y opciones:**
   - `-n`, `--dry-run`: audita cambios previstos sin escribir ni requerir `root`.
   - `--skip-builds`: salta compilaciones pesadas de `niri-edge`, `key-cli` y las tres variantes de `quickshell`.
@@ -314,6 +330,31 @@ Al revisar el código línea por línea saltan a la vista estos solapamientos ac
   - `--non-interactive`, `--batch`, `-y`: ejecución desatendida sin prompts de contraseñas (usa el hash del admin como respaldo).
   - `-h`, `--help`: muestra ayuda.
 - **Variables de entorno:** `BUILD_DIR` (default `/opt/src`), `OMARCHY_PATH` (default `/z/fo-omarchy`), `SUDO_USER`, `USER`, `TMPDIR`.
+
+#### `scripts/omarchy-onboarding/lib-user-provisioning.sh` (~532 líneas — librería `source`)
+- **Qué hace:** Fuente única de verdad ([[docs/adr/0004-provision-zero-skel-regeneracion-uid-y-shell-unico|ADR 0004]]) para provisión sin `/etc/skel` y regeneración segura preservando UID/GID:
+  - `up_create_user_no_skel`: crea cuentas nuevas con `useradd -M` + `install -d -m 0700 -o <u> -g <u> /home/<u>` (idempotente; soporta `--uid`, `--shell`, `--groups`, `--home`, `--dry-run`).
+  - `up_ensure_empty_home`: crea un directorio personal vacío `0700` sin `/etc/skel`.
+  - `up_is_protected_user` / `up_resolve_admin_user`: bloquea incondicionalmente `root`, UID `0` y la cuenta administradora invocadora (`<admin>`).
+  - `up_has_active_interactive_session`: consulta `loginctl list-sessions` ignorando sesiones `manager` / `manager-early` de `systemd linger`.
+  - `up_stop_user_manager_and_wait`: detiene `user@<uid>.service` y espera de forma acotada (`pgrep -u <uid>`) hasta confirmar 0 procesos vivos.
+  - `up_wipe_and_recreate_home`: orquesta el flujo seguro completo (bloqueo `root`/`<admin>` → 0 sesiones activas → `[s/N]` en persistentes con bypass `FORCE=1`/`--force` → parada ordenada + 0 procesos → `rm -rf` + `install -d -m 0700 -o <uid> -g <gid>` sin invocar jamás `userdel`; soporta `--dry-run`).
+  - `UP_DISPOSABLE_USERS`: lista canónica del lote desechable (`niri-test`, `niri-upstream`, `nyxuri`, `nyxuri-test`, `nyxuri-legacy`, `omarchy-test`).
+- **Quién la carga (`source`):** `converge-workstation.sh`, `install-alexsh.sh`, `regen-user.sh` y la suite automatizada `tests/omarchy-onboarding/test-user-provisioning.sh`.
+- **Variables de entorno:** `UP_HOME_ROOT` (default `/home`), `UP_ADMIN_USER`, `UP_STOP_TIMEOUT` (default `15`), `UP_POLL_INTERVAL` (default `0.2`), `FORCE`, `SUDO_USER`, `INVOKING_USER`.
+
+#### `scripts/omarchy-onboarding/regen-user.sh` (~213 líneas)
+- **Qué hace:** Punto de entrada explícito para regenerar desde cero el `$HOME` de una cuenta existente (o del lote desechable completo) usando `lib-user-provisioning.sh`, preservando estrictamente la cuenta y su UID/GID y re-aprovisionando de forma canónica (`alexsh` → `install-alexsh.sh`; cualquier otro perfil o lote `--test-users` → `converge-workstation.sh --non-interactive` una sola vez al final). En modo `--test-users` realiza un preflight atómico de sesiones activas sobre los 6 perfiles desechables antes de tocar ningún directorio.
+- **Quién lo invoca:** `make regen-user USER=<u> [FORCE=1] [DRY_RUN=1]`, `make regen-test-users [DRY_RUN=1]` (`make/install.mk`) o manual con `sudo`.
+- **A quién llama:** Hace `source` de `lib-user-provisioning.sh`; invoca `install-alexsh.sh` (para `alexsh`) o `converge-workstation.sh` (para el resto y `--test-users`).
+- **Flags y opciones:** `--test-users`, `-f`/`--force` (equivalente a `FORCE=1`), `-n`/`--dry-run`, `--skip-builds`, `-h`/`--help`, `<usuario>`.
+- **Variables de entorno:** `FORCE`, `INVOKING_USER`, `UP_CONVERGE_SCRIPT`, `UP_ALEXSH_SCRIPT`, `UP_ALLOW_NON_ROOT` (costuras de prueba).
+
+#### `scripts/omarchy-onboarding/install-alexsh.sh` (~794 líneas)
+- **Qué hace:** Instala y converge de forma idempotente el perfil aislado `alexsh` (`robert-flo/quickshell-dots`, rama `personal`): creación de cuenta sin `/etc/skel` vía `up_create_user_no_skel`, wipe explícito opcional `--wipe` vía `up_wipe_and_recreate_home`, paquetes repo/AUR sin conflictos, migración en 2 etapas a `hyprland-git` + `hyprlock-git` + `omarchy-hyprland-titlebars-git`, compilación de `cursorshape.so`, 13 symlinks + `hardware.lua` con `TZ`, iconos `Suru++-Asprómauros`, releases `v1.0`, Codex/Claude (`mise` + `extras/ai-config/install.sh`), helper VPN (`vpn-update.timer`), SDDM Rice canónico y `forkhub`. Sin `--wipe` es 100 % no-destructivo.
+- **Quién lo invoca:** `make install-alexsh` (`make/install.mk`), `converge-workstation.sh` (Capa 4.7 con `--embedded`), `regen-user.sh` (para `USER=alexsh`) o manual con `sudo`.
+- **A quién llama:** Hace `source` de `lib-user-provisioning.sh`.
+- **Flags y opciones:** `-n`/`--dry-run`, `--skip-builds`, `--wipe`, `-f`/`--force` (bypass `[s/N]` en `--wipe`, equivalente a `FORCE=1`), `--embedded`, `-h`/`--help`.
 
 #### `scripts/omarchy-onboarding/ci-idempotencia.sh` (~150 líneas)
 - **Qué hace:** Valida idempotencia e inocuidad de `onboard-machine.sh --dry-run`. Si corre como `root` (ej. contenedor Arch de CI), instala dependencias mínimas, crea el usuario `ci` y se re-ejecuta como `ci`. Corre dos veces `--dry-run --padre` y dos veces `--dry-run --hija` en un sandbox temporal, compara salidas normalizadas con `diff -u` y comprueba que el sandbox, `/etc/pacman.conf` y `git config --system` queden intactos.
@@ -590,7 +631,10 @@ Copia completa (versionada directamente en este repo, sin `.gitmodules`) de la h
 | :--- | :--- | :--- |
 | `make install` / `install-padre` | `make/install.mk` | `sudo ./scripts/omarchy-onboarding/onboard-machine.sh --padre --full` |
 | `make install-hija` | `make/install.mk` | `sudo ./scripts/omarchy-onboarding/onboard-machine.sh --hija --full` |
+| `make install-alexsh` | `make/install.mk` | `sudo ./scripts/omarchy-onboarding/install-alexsh.sh` |
 | `make converge` | `make/install.mk` | `sudo ./scripts/omarchy-onboarding/converge-workstation.sh` |
+| `make regen-user USER=<u>` | `make/install.mk` | `sudo FORCE=<f> ./scripts/omarchy-onboarding/regen-user.sh [--force] -- <u>` (`DRY_RUN=1` ejecuta `--dry-run` sin `sudo`) |
+| `make regen-test-users` | `make/install.mk` | `sudo ./scripts/omarchy-onboarding/regen-user.sh --test-users` (`DRY_RUN=1` ejecuta `--dry-run` sin `sudo`) |
 | `make audit` | `make/install.mk` | `sudo ./scripts/omarchy-onboarding/converge-workstation.sh --dry-run` |
 | `make test-idempotence` | `make/install.mk` | `sudo ./scripts/omarchy-onboarding/ci-idempotencia.sh` |
 | `make secrets` | `make/secrets.mk` | `./scripts/secrets/desbloquear-secretos.sh` |
