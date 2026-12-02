@@ -26,9 +26,9 @@ regen-user: ## [Instalación] Regenera en limpio el $HOME de USER=<u> sin /etc/s
 		exit 2; \
 	fi
 ifeq ($(DRY_RUN),1)
-	./scripts/omarchy-onboarding/regen-user.sh --dry-run $(if $(filter 1 true,$(FORCE)),--force,) "$(REGEN_TARGET_USER)"
+	./scripts/omarchy-onboarding/regen-user.sh --dry-run $(if $(filter 1 true,$(FORCE)),--force,) -- "$(REGEN_TARGET_USER)"
 else
-	sudo FORCE="$(FORCE)" ./scripts/omarchy-onboarding/regen-user.sh $(if $(filter 1 true,$(FORCE)),--force,) "$(REGEN_TARGET_USER)"
+	sudo FORCE="$(FORCE)" ./scripts/omarchy-onboarding/regen-user.sh $(if $(filter 1 true,$(FORCE)),--force,) -- "$(REGEN_TARGET_USER)"
 endif
 
 regen-test-users: ## [Instalación] Regenera en limpio el lote desechable (niri-test, niri-upstream, nyxuri*, omarchy-test; DRY_RUN=1)

@@ -737,10 +737,10 @@ fi
 
 reset_regen_state
 FORCE=1 bash "${REGEN_SCRIPT}" niri </dev/null >/dev/null
-if [[ -d "${HOME_ROOT}/niri" && -z "$(ls -A "${HOME_ROOT}/niri")" ]]; then
+if [[ -d "${HOME_ROOT}/niri" && -z "$(ls -A "${HOME_ROOT}/niri")" && "$(stat -c '%a' "${HOME_ROOT}/niri")" == "700" ]]; then
   ok "FORCE=1 recreó /home/niri vacío 0700"
 else
-  fallo "FORCE=1 no recreó /home/niri vacío"
+  fallo "FORCE=1 no recreó /home/niri vacío 0700"
 fi
 if grep -q '^converge --non-interactive' "${REPROV_LOG}" && ! grep -q '^alexsh ' "${REPROV_LOG}"; then
   ok "disparó converge-workstation.sh --non-interactive (y no install-alexsh)"
@@ -749,15 +749,27 @@ else
 fi
 assert_no_userdel
 
+# Perfil desechable puntual sin FORCE=1 no solicita confirmación [s/N]
+reset_regen_state
+mkdir -p "${HOME_ROOT}/niri-test"
+printf 'desechable\n' > "${HOME_ROOT}/niri-test/tmp.txt"
+bash "${REGEN_SCRIPT}" niri-test </dev/null >/dev/null
+if [[ -d "${HOME_ROOT}/niri-test" && -z "$(ls -A "${HOME_ROOT}/niri-test")" && "$(stat -c '%a' "${HOME_ROOT}/niri-test")" == "700" ]] \
+   && grep -q '^converge --non-interactive$' "${REPROV_LOG}"; then
+  ok "regen-user.sh en desechable (niri-test) sin FORCE=1 recreó vacío 0700 y lanzó convergencia"
+else
+  fallo "regen-user.sh en desechable sin FORCE=1 falló: $(cat "${REPROV_LOG}")"
+fi
+
 echo "[19] regen-user.sh USER=alexsh delega re-aprovisionamiento a install-alexsh (sin --wipe)"
 reset_regen_state
 mkdir -p "${HOME_ROOT}/alexsh"
 printf 'viejo\n' > "${HOME_ROOT}/alexsh/old.lua"
 FORCE=1 bash "${REGEN_SCRIPT}" alexsh </dev/null >/dev/null
-if [[ -d "${HOME_ROOT}/alexsh" && -z "$(ls -A "${HOME_ROOT}/alexsh")" ]]; then
+if [[ -d "${HOME_ROOT}/alexsh" && -z "$(ls -A "${HOME_ROOT}/alexsh")" && "$(stat -c '%a' "${HOME_ROOT}/alexsh")" == "700" ]]; then
   ok "recreó /home/alexsh vacío 0700 preservando UID/GID"
 else
-  fallo "no recreó /home/alexsh vacío"
+  fallo "no recreó /home/alexsh vacío 0700"
 fi
 if grep -q '^alexsh' "${REPROV_LOG}" && ! grep -q -- '--wipe' "${REPROV_LOG}" && ! grep -q '^converge ' "${REPROV_LOG}"; then
   ok "delegó en install-alexsh.sh sin --wipe y sin converge-workstation.sh"

@@ -95,7 +95,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "$TARGET_USER" && $# -gt 0 ]]; then
+if [[ $# -gt 0 ]]; then
+  if [[ -n "$TARGET_USER" || $# -gt 1 ]]; then
+    echo "[ERROR] Se recibió más de un usuario posicional." >&2
+    exit 2
+  fi
   TARGET_USER="$1"
 fi
 
