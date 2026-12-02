@@ -114,7 +114,7 @@ Si ya tienes la bóveda abierta o agregada en Obsidian, puedes saltar directamen
 PJ-NIRI-rf-omarchy-workstation/
 ├── 00 - MOC y Topologia/
 │   ├── 00_0_mapa_general_del_sistema.md
-│   └── 00.1 - Topologia de Usuarios y Perfiles.md
+│   └── 00_1_topologia_de_usuarios_y_perfiles.md
 ├── 01 - Core del Sistema/
 │   ├── 01.1 - Sudo sin Contrasena (Passwordless Sudo).md
 │   ├── 01.2 - Hardware y Graficos (Fix Parpadeo Intel i915).md

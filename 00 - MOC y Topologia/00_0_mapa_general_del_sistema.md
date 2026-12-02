@@ -37,7 +37,7 @@ date: 2026-10-23
 flowchart TD
     subgraph Capa0["00 - MOC & Topología"]
         MOC["00_0 Mapa General (MOC)"]
-        TOP["00.1 Topología de Usuarios & Perfiles"]
+        TOP["00_1 Topología de Usuarios & Perfiles"]
     end
 
     subgraph Capa1["01 - Core del Sistema & Hardware"]
@@ -120,7 +120,7 @@ A continuación se presentan los módulos centrales de cada capa. Puedes acceder
 
 | Capa | Hub de Capa (MOC) | Descripción Arquitectónica |
 |---|---|---|
-| **Capa 00** | [[00.1 - Topologia de Usuarios y Perfiles\|👥 Topología de Usuarios y Perfiles]] | Modelo de cuentas, grupos y convivencia Omarchy / alexsh / Clavis / Nyxuri |
+| **Capa 00** | [[00_1_topologia_de_usuarios_y_perfiles\|👥 Topología de Usuarios y Perfiles]] | Modelo de cuentas, grupos y convivencia Omarchy / alexsh / Clavis / Nyxuri |
 | **Capa 01** | [[01.0 - Core del Sistema (MOC)\|⚙️ Capa 01 — Core del Sistema y Hardware]] | Sudoers, mitigación i915, provisión multiusuario, SDDM y Btrfs |
 | **Capa 02** | [[02.0 - Almacenamiento Compartido (MOC)\|💾 Capa 02 — Almacenamiento Compartido (z)]] | Montaje `/z`, ACLs multiusuario, Git `safe.directory` y medios |
 | **Capa 03** | [[03.0 - Toolchain Global y Estacion de Trabajo (MOC)\|🛠️ Capa 03 — Toolchain Global]] | Paquetes del sistema, compiladores, Ghostty, multiplexores y fuentes |
