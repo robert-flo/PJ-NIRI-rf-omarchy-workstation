@@ -754,77 +754,16 @@ clone_or_update_fork() {
   return 1
 }
 
+# 4.1 - 4.4 Core Niri Edge, key-cli, Clavis Shell (/usr), prompts, MacTahoe y perfil 'niri'
+# Delegado a install-clavis.sh (SSoT compartido con `make install-clavis`)
+if [[ -x "${SCRIPT_DIR}/install-clavis.sh" ]]; then
+  clavis_args=(--embedded)
+  [[ "$DRY_RUN" == true ]] && clavis_args+=(--dry-run)
+  [[ "$SKIP_BUILDS" == true ]] && clavis_args+=(--skip-builds)
+  INVOKING_USER="$INVOKING_USER" BUILD_DIR="$BUILD_DIR" bash "${SCRIPT_DIR}/install-clavis.sh" "${clavis_args[@]}"
+fi
+
 if [[ "$SKIP_BUILDS" == false ]]; then
-  # 4.1 niri-edge
-  clone_or_update_fork "niri-edge" "https://github.com/robert-flo/PJ-NIRI-fo-niri-edge.git" "personal" "https://github.com/StatIndet/niri-edge.git" || true
-  if [[ ! -x /usr/local/bin/niri ]]; then
-    log_change "[CAMBIO] Compilando e instalando niri-edge desde $BUILD_DIR/niri-edge..."
-    CHANGES=$((CHANGES + 1))
-    if [[ "$DRY_RUN" == false && -d "$BUILD_DIR/niri-edge" ]]; then
-      (
-        cd "$BUILD_DIR/niri-edge"
-        sudo -u "$INVOKING_USER" env CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --release
-        install -Dm755 target/release/niri /usr/local/bin/niri
-        ln -sf /usr/local/bin/niri /usr/bin/niri
-        install -Dm755 resources/niri-session /usr/local/bin/niri-session
-        ln -sf /usr/local/bin/niri-session /usr/bin/niri-session
-        install -Dm644 resources/niri.desktop /usr/share/wayland-sessions/niri.desktop
-        install -Dm644 resources/niri.desktop /usr/local/share/wayland-sessions/niri.desktop
-        install -Dm644 resources/niri-portals.conf /usr/share/xdg-desktop-portal/niri-portals.conf
-        install -Dm644 resources/niri.service /usr/lib/systemd/user/niri.service
-        install -Dm644 resources/niri-shutdown.target /usr/lib/systemd/user/niri-shutdown.target
-      )
-    fi
-  else
-    log_ok "[✓] ya /usr/local/bin/niri está compilado e instalado."
-  fi
-
-  # 4.2 key-cli
-  clone_or_update_fork "key-cli" "https://github.com/robert-flo/PJ-NIRI-fo-key-cli.git" "personal" "https://github.com/StatIndet/key-cli.git" || true
-  if ! command -v key >/dev/null 2>&1 && [[ ! -x /usr/local/bin/key ]]; then
-    log_change "[CAMBIO] Instalando key-cli desde $BUILD_DIR/key-cli..."
-    CHANGES=$((CHANGES + 1))
-    if [[ "$DRY_RUN" == false && -d "$BUILD_DIR/key-cli" ]]; then
-      (
-        cd "$BUILD_DIR/key-cli"
-        sudo -u "$INVOKING_USER" /usr/bin/python3 scripts/installer.py || true
-        sudo -u "$INVOKING_USER" /usr/bin/python3 scripts/installer.py --keyboard enable --acknowledge-keyboard-access --apply || true
-        if [[ -f /usr/local/libexec/key-cli/key-cpu-power ]]; then
-          setcap 'cap_dac_read_search=ep' /usr/local/libexec/key-cli/key-cpu-power || true
-        fi
-        if [[ -f completions/key.fish ]]; then
-          install -Dm644 completions/key.fish /usr/share/fish/vendor_completions.d/key.fish
-        fi
-      )
-    fi
-  else
-    log_ok "[✓] ya key-cli está instalado."
-  fi
-
-  # 4.3 Clavis Shell (robert-flo/quickshell)
-  clone_or_update_fork "quickshell" "https://github.com/robert-flo/quickshell.git" "personal" "https://github.com/StatIndet/quickshell.git" || true
-  if [[ ! -d /etc/xdg/quickshell/clavis ]]; then
-    log_change "[CAMBIO] Compilando e instalando Clavis Shell desde $BUILD_DIR/quickshell..."
-    CHANGES=$((CHANGES + 1))
-    if [[ "$DRY_RUN" == false && -d "$BUILD_DIR/quickshell" ]]; then
-      (
-        cd "$BUILD_DIR/quickshell"
-        sudo -u "$INVOKING_USER" /usr/bin/python3 scripts/release.py bundle-resources --cache /tmp/clavis-cache || true
-        sudo -u "$INVOKING_USER" cmake -S . -B build -G Ninja \
-          -DCMAKE_BUILD_TYPE=Release \
-          -DBUILD_TESTING=OFF \
-          -DCMAKE_INSTALL_PREFIX=/usr \
-          -DCMAKE_INSTALL_LIBDIR=lib \
-          -DCLAVIS_CONFIG_INSTALL_DIR=/etc/xdg/quickshell/clavis \
-          -DPython3_EXECUTABLE=/usr/bin/python3
-        sudo -u "$INVOKING_USER" cmake --build build
-        cmake --install build
-      )
-    fi
-  else
-    log_ok "[✓] ya Clavis Shell (/etc/xdg/quickshell/clavis) está instalado."
-  fi
-
   # 4.3.1 Clavis Shell Classic (robert-flo/quickshell rama personal-classic en /opt/clavis-classic)
   if [[ -d "$BUILD_DIR/quickshell" ]]; then
     if [[ ! -d "$BUILD_DIR/quickshell-classic" ]]; then
@@ -850,7 +789,7 @@ if [[ "$SKIP_BUILDS" == false ]]; then
             -DCMAKE_INSTALL_LIBDIR=lib \
             -DCLAVIS_CONFIG_INSTALL_DIR=/opt/clavis-classic/share/quickshell/clavis \
             -DPython3_EXECUTABLE=/usr/bin/python3
-          sudo -u "$INVOKING_USER" cmake --build build -j$(nproc)
+          sudo -u "$INVOKING_USER" cmake --build build -j"$(nproc)"
           cmake --install build
         )
       fi
@@ -882,7 +821,7 @@ if [[ "$SKIP_BUILDS" == false ]]; then
             -DCMAKE_INSTALL_LIBDIR=lib \
             -DCLAVIS_CONFIG_INSTALL_DIR=/opt/clavis-upstream/etc/xdg/quickshell/clavis \
             -DPython3_EXECUTABLE=/usr/bin/python3
-          sudo -u "$INVOKING_USER" cmake --build build -j$(nproc)
+          sudo -u "$INVOKING_USER" cmake --build build -j"$(nproc)"
           cmake --install build
         )
       fi
@@ -890,107 +829,6 @@ if [[ "$SKIP_BUILDS" == false ]]; then
       log_ok "[✓] ya Clavis Shell Upstream (/opt/clavis-upstream) está instalado."
     fi
   fi
-fi
-
-# 4.4 Tema MacTahoe (iconos, cursores y temas GTK)
-if [[ ! -d /usr/share/icons/MacTahoe-dark ]]; then
-  log_change "[CAMBIO] Instalando iconos y cursores MacTahoe en /usr/share/icons..."
-  CHANGES=$((CHANGES + 1))
-  if [[ "$DRY_RUN" == false ]]; then
-    tmp_mt="$(mktemp -d)"
-    if git clone --depth 1 https://github.com/vinceliuice/MacTahoe-icon-theme.git "$tmp_mt/MacTahoe" 2>/dev/null; then
-      (cd "$tmp_mt/MacTahoe" && ./install.sh -d /usr/share/icons) || true
-      (cd "$tmp_mt/MacTahoe/cursors" && ./install.sh) || true
-    fi
-    rm -rf "$tmp_mt"
-  fi
-else
-  log_ok "[✓] ya el tema MacTahoe está instalado en /usr/share/icons."
-fi
-
-if [[ ! -d /usr/share/themes/MacTahoe-Dark ]]; then
-  log_change "[CAMBIO] Instalando tema MacTahoe GTK en /usr/share/themes..."
-  CHANGES=$((CHANGES + 1))
-  if [[ "$DRY_RUN" == false ]]; then
-    tmp_mgt="$(mktemp -d)"
-    if git clone --depth 1 https://github.com/vinceliuice/MacTahoe-gtk-theme.git "$tmp_mgt/MacTahoe" 2>/dev/null; then
-      (cd "$tmp_mgt/MacTahoe" && ./install.sh -d /usr/share/themes) || true
-    fi
-    rm -rf "$tmp_mgt"
-  fi
-else
-  log_ok "[✓] ya el tema MacTahoe GTK está instalado en /usr/share/themes."
-fi
-
-# Configuración global del sistema: Defaults de MacTahoe (GSettings schemas, DConf system-db, GTK3 y cursores)
-ASSETS_SYS="${SCRIPT_DIR}/../../assets/system"
-SCHEMA_OVERRIDE="/usr/share/glib-2.0/schemas/99_mactahoe_workstation.gschema.override"
-if [[ ! -f "$SCHEMA_OVERRIDE" || ! -f /etc/dconf/db/local.d/00-mactahoe || ! -f /etc/gtk-3.0/settings.ini ]]; then
-  log_change "[CAMBIO] Desplegando configuración de MacTahoe como tema por defecto a nivel de sistema..."
-  CHANGES=$((CHANGES + 1))
-  if [[ "$DRY_RUN" == false ]]; then
-    if [[ -d "$ASSETS_SYS" ]]; then
-      install -Dm644 "$ASSETS_SYS/usr/share/glib-2.0/schemas/99_mactahoe_workstation.gschema.override" "$SCHEMA_OVERRIDE"
-      install -Dm644 "$ASSETS_SYS/etc/dconf/profile/user" "/etc/dconf/profile/user"
-      install -Dm644 "$ASSETS_SYS/etc/dconf/db/local.d/00-mactahoe" "/etc/dconf/db/local.d/00-mactahoe"
-      install -Dm644 "$ASSETS_SYS/etc/gtk-3.0/settings.ini" "/etc/gtk-3.0/settings.ini"
-      install -Dm644 "$ASSETS_SYS/usr/share/icons/default/index.theme" "/usr/share/icons/default/index.theme"
-      install -Dm644 "$ASSETS_SYS/etc/environment.d/10-theme-mactahoe.conf" "/etc/environment.d/10-theme-mactahoe.conf"
-
-      glib-compile-schemas /usr/share/glib-2.0/schemas || true
-      dconf update || true
-    fi
-  fi
-else
-  log_ok "[✓] ya MacTahoe está configurado como tema por defecto a nivel de sistema (GLib/DConf/GTK)."
-fi
-
-# Configuración global del sistema: Defaults de Navegador (Zen Browser) y políticas
-if [[ ! -f /etc/xdg/mimeapps.list || ! -f /etc/environment.d/10-default-browser.conf || ! -f /opt/zen-browser-bin/distribution/policies.json ]] || ! grep -q "zen.desktop" /etc/xdg/mimeapps.list; then
-  log_change "[CAMBIO] Desplegando Zen Browser como navegador por defecto del sistema y políticas MacTahoe..."
-  CHANGES=$((CHANGES + 1))
-  if [[ "$DRY_RUN" == false ]]; then
-    if [[ -d "$ASSETS_SYS" ]]; then
-      install -Dm644 "$ASSETS_SYS/etc/xdg/mimeapps.list" "/etc/xdg/mimeapps.list"
-      install -Dm644 "$ASSETS_SYS/etc/environment.d/10-default-browser.conf" "/etc/environment.d/10-default-browser.conf"
-      if [[ -d /opt/zen-browser-bin/distribution ]]; then
-        install -Dm644 "$ASSETS_SYS/opt/zen-browser-bin/distribution/policies.json" "/opt/zen-browser-bin/distribution/policies.json"
-      fi
-    fi
-  fi
-else
-  log_ok "[✓] ya Zen Browser está configurado como navegador por defecto del sistema y políticas aplicadas."
-fi
-
-# Componentes de Shell Clavis: clavis-fish-theme y my_zsh_prompt
-clone_or_update_fork "clavis-fish-theme" "https://github.com/robert-flo/PJ-NIRI-fo-clavis-fish-theme.git" "personal" "https://github.com/StatIndet/clavis-fish-theme.git" || true
-if [[ ! -x /usr/local/bin/clavis-fish-theme ]]; then
-  log_change "[CAMBIO] Compilando e instalando clavis-fish-theme desde $BUILD_DIR/clavis-fish-theme..."
-  CHANGES=$((CHANGES + 1))
-  if [[ "$DRY_RUN" == false && -d "$BUILD_DIR/clavis-fish-theme" ]]; then
-    (
-      cd "$BUILD_DIR/clavis-fish-theme"
-      sudo -u "$INVOKING_USER" env CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --release
-      install -Dm755 target/release/clavis-fish-theme /usr/local/bin/clavis-fish-theme
-    )
-  fi
-else
-  log_ok "[✓] ya clavis-fish-theme está compilado e instalado en /usr/local/bin/clavis-fish-theme."
-fi
-
-clone_or_update_fork "my_zsh_prompt" "https://github.com/robert-flo/PJ-NIRI-fo-my_zsh_prompt.git" "personal" "https://github.com/StatIndet/my_zsh_prompt.git" || true
-if [[ ! -x /usr/local/bin/prompt ]]; then
-  log_change "[CAMBIO] Compilando e instalando prompt desde $BUILD_DIR/my_zsh_prompt..."
-  CHANGES=$((CHANGES + 1))
-  if [[ "$DRY_RUN" == false && -d "$BUILD_DIR/my_zsh_prompt" ]]; then
-    (
-      cd "$BUILD_DIR/my_zsh_prompt"
-      sudo -u "$INVOKING_USER" g++ -O3 -std=c++17 prompt.cpp -o prompt
-      install -Dm755 prompt /usr/local/bin/prompt
-    )
-  fi
-else
-  log_ok "[✓] ya prompt está compilado e instalado en /usr/local/bin/prompt."
 fi
 
 # 4.5 Nyxuri Engine (Edge + Stable) y scripts de actualización
@@ -1045,7 +883,8 @@ else
 fi
 
 # 4.6 Despliegue Unificado de Dotfiles vía Chezmoi (Single Source of Truth)
-DOTFILES_USERS=("$INVOKING_USER" niri niri-classic niri-upstream niri-test omarchy-test nyxuri nyxuri-test)
+# El usuario 'niri' ya fue aprovisionado en Capa 4.1-4.4 vía install-clavis.sh; aquí solo convergen el resto de usuarios Chezmoi.
+DOTFILES_USERS=("$INVOKING_USER" niri-classic niri-upstream niri-test omarchy-test nyxuri nyxuri-test)
 for du in "${DOTFILES_USERS[@]}"; do
   if id "$du" >/dev/null 2>&1; then
     du_home="$(getent passwd "$du" | cut -d: -f6)"
@@ -1081,7 +920,8 @@ for du in "${DOTFILES_USERS[@]}"; do
   fi
 done
 
-for clavis_u in niri niri-test; do
+CLAVIS_EXTRA_USERS=(niri-test)
+for clavis_u in "${CLAVIS_EXTRA_USERS[@]}"; do
   if id "$clavis_u" >/dev/null 2>&1; then
     u_home="$(getent passwd "$clavis_u" | cut -d: -f6)"
     u_uid="$(id -u "$clavis_u")"
