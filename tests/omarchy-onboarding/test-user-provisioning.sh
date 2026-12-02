@@ -523,28 +523,33 @@ if grep -qE 'wu.*==.*"alexsh"' "${CONVERGE_SCRIPT}"; then
 else
   ok "converge-workstation.sh eliminó la bifurcación especial de alexsh"
 fi
-if grep -E '^DOTFILES_USERS=' "${CONVERGE_SCRIPT}" | grep -qw 'nyxuri-legacy'; then
+if grep -E '^[[:space:]]*DOTFILES_USERS=' "${CONVERGE_SCRIPT}" | grep -qw 'nyxuri-legacy'; then
   ok "DOTFILES_USERS incluye nyxuri-legacy para chezmoi apply"
 else
   fallo "DOTFILES_USERS no incluye nyxuri-legacy"
 fi
 
-echo "[13] install-alexsh.sh integrado al helper compartido (sin useradd -m ni loginctl terminate-user)"
-if grep -qE '^[[:space:]]*(run[[:space:]]+)?useradd[[:space:]].*[[:space:]]-m([[:space:]]|$)' "${ALEXSH_SCRIPT}"; then
-  fallo "install-alexsh.sh invoca useradd -m"
-else
-  ok "install-alexsh.sh no invoca useradd -m"
-fi
-if grep -q 'loginctl terminate-user' "${ALEXSH_SCRIPT}"; then
-  fallo "install-alexsh.sh aún usa loginctl terminate-user sin espera"
-else
-  ok "install-alexsh.sh eliminó loginctl terminate-user"
-fi
-if grep -q 'up_create_user_no_skel' "${ALEXSH_SCRIPT}" && grep -q 'up_wipe_and_recreate_home' "${ALEXSH_SCRIPT}"; then
-  ok "install-alexsh.sh delega creación y --wipe en el helper compartido"
-else
-  fallo "install-alexsh.sh no delega creación y --wipe en el helper compartido"
-fi
+CLAVIS_SCRIPT="${REPO}/scripts/omarchy-onboarding/install-clavis.sh"
+echo "[13] install-alexsh.sh e install-clavis.sh integrados al helper compartido (sin useradd -m ni loginctl terminate-user)"
+for inst_s in "${ALEXSH_SCRIPT}" "${CLAVIS_SCRIPT}"; do
+  [[ -f "$inst_s" ]] || continue
+  inst_name="$(basename "$inst_s")"
+  if grep -qE '^[[:space:]]*(run[[:space:]]+)?useradd[[:space:]].*[[:space:]]-[a-zA-Z]*m([[:space:]]|$)' "$inst_s"; then
+    fallo "${inst_name} invoca useradd -m"
+  else
+    ok "${inst_name} no invoca useradd -m"
+  fi
+  if grep -q 'loginctl terminate-user' "$inst_s"; then
+    fallo "${inst_name} aún usa loginctl terminate-user sin espera"
+  else
+    ok "${inst_name} eliminó loginctl terminate-user"
+  fi
+  if grep -q 'up_create_user_no_skel' "$inst_s" && grep -q 'up_wipe_and_recreate_home' "$inst_s"; then
+    ok "${inst_name} delega creación y --wipe en el helper compartido"
+  else
+    fallo "${inst_name} no delega creación y --wipe en el helper compartido"
+  fi
+done
 
 # Stubs extra para ejecutar install-alexsh.sh en --dry-run completamente aislado
 cat > "${STUB_BIN}/pacman" <<'EOF'
