@@ -6,7 +6,8 @@ aliases:
   - Passwordless Sudo
   - Sudo sin password
   - 01.1 Sudo sin Contrasena
-date: 2026-10-23
+  - 01_1 Sudo sin Contraseña
+date: 2026-12-01
 ---
 
 # 🛡️ Configuración Permanente de Sudo sin Contraseña
@@ -16,30 +17,32 @@ date: 2026-10-23
 > * Siguiente: [[01.2 - Hardware y Graficos (Fix Parpadeo Intel i915)]]
 > * Subir al Hub: [[01.0 - Core del Sistema (MOC)|📑 Hub de Capa]]
 
-Este módulo documenta y automatiza la concesión de privilegios administrativos completos (`sudo`) sin solicitar contraseña de forma persistente. Es fundamental para permitir aprovisionamientos desatendidos, compilaciones en segundo plano y la sincronización continua de dotfiles sin interrupciones.
+Acá queda documentado cómo darle `sudo` completo y permanente a las cuentas de trabajo sin que te esté pidiendo la contraseña a cada rato. Sin esto, los aprovisionamientos desatendidos, las compilaciones en segundo plano y la sincronización de dotfiles se quedan trabados esperando que alguien escriba la clave.
 
 ---
 
 ## 🎯 Objetivo
 
-Garantizar que los usuarios de trabajo y administración (`omarchy`, `niri`, `sura`, `nyxuri`, `nyxuri-test`) ejecuten comandos con privilegios administrativos (`sudo`) sin fricción:
-1. Eliminar temporizadores automáticos que revocan privilegios tras 15 minutos.
-2. Resolver de raíz los bloqueos generados por herramientas del sistema que invocan `sudo -v` (como `omarchy-update`, timers de systemd y scripts de mantenimiento).
+Que las cuentas fijas de la estación (`omarchy`, `niri`, `niri-classic`, `niri-upstream`, `nyxuri` y `alexsh`) puedan usar `sudo` sin fricción. `alexsh` entra ahora como cuenta permanente, igual que las demás; las cuentas de prueba ya no viven fijas en la máquina y se crean bajo demanda (ver [[00_1_topologia_de_usuarios_y_perfiles|00.1]]).
+
+Lo que buscamos es:
+1. Quitarnos de encima los temporizadores que te quitan el privilegio a los 15 minutos.
+2. Arreglar de raíz los bloqueos de las herramientas que llaman a `sudo -v` (como `omarchy-update`, los timers de systemd y los scripts de mantenimiento).
 
 ---
 
 ## ⚠️ Diagnóstico: El Caso Borde de `sudo -v` y `verifypw`
 
-En distribuciones como Arch Linux y Omarchy, es común encontrar dos inconvenientes con la configuración convencional de `sudo`:
+En Arch y Omarchy la configuración normal de `sudo` da dos dolores de cabeza:
 
-1. **Reglas volátiles:** Utilidades auxiliares generan directivas temporales asociadas a timers de `systemd` que expiran en periodos cortos.
-2. **El bloqueo con `sudo -v` (`verifypw`):**
-   - Aunque se defina `USUARIO ALL=(ALL) NOPASSWD: ALL`, si existen otros archivos dentro de `/etc/sudoers.d/` (por ejemplo, `50-asdcontrol`) con reglas restrictivas, la directiva global predeterminada de `sudo` suele ser `verifypw = all`.
-   - Cuando un script automatizado valida credenciales con `sudo -v` (como `omarchy-update-stay-awake`), `sudo` intentará comprobar la contraseña contra todas las reglas coincidentes, solicitando la clave e interrumpiendo procesos desatendidos.
+1. **Reglas que se vencen solas:** algunas utilidades meten directivas temporales amarradas a timers de `systemd` que caducan al rato.
+2. **El trabón de `sudo -v` (`verifypw`):**
+   - Aunque pongás `USUARIO ALL=(ALL) NOPASSWD: ALL`, si en `/etc/sudoers.d/` hay otros archivos con reglas más estrictas (por ejemplo `50-asdcontrol`), `sudo` se queda con su valor por defecto, que suele ser `verifypw = all`.
+   - Entonces, cuando un script valida credenciales con `sudo -v` (como `omarchy-update-stay-awake`), `sudo` revisa la contraseña contra todas las reglas que coinciden, te la pide y el proceso desatendido se queda parado.
 
 > [!IMPORTANT]
-> **Solución técnica definitiva:**
-> Se requiere declarar explícitamente en el archivo de sudoers tanto el bypass de contraseña como la directiva de verificación flexible:
+> **La solución que sí funciona:**
+> En el archivo de sudoers hay que declarar las dos cosas: el bypass de contraseña y la verificación flexible.
 > ```sudoers
 > <USUARIO> ALL=(ALL) NOPASSWD: ALL
 > Defaults:<USUARIO> verifypw = any
@@ -49,7 +52,7 @@ En distribuciones como Arch Linux y Omarchy, es común encontrar dos inconvenien
 
 ## 🤖 Directiva para Agentes de Automatización
 
-Si proporcionas esta tarea a un agente autónomo o asistente de línea de comandos en un nuevo entorno:
+Si le vas a pasar esta tarea a un agente o asistente de terminal en una máquina nueva, dale esto tal cual:
 
 ```text
 Configura el usuario objetivo para que cuente con privilegios permanentes de sudo sin contraseña (passwordless sudo).
@@ -68,7 +71,7 @@ Pautas obligatorias:
 
 ## 🛠️ Ejecución Automatizada (Script Idempotente)
 
-El siguiente script es reutilizable para cualquier usuario y se ejecuta de forma segura validando con `visudo` antes de sobreescribir:
+Este script sirve para cualquier usuario y es seguro: valida con `visudo` antes de tocar nada, así que si algo viene mal no sobrescribe el archivo.
 
 ```bash
 sudo bash -c '
@@ -98,13 +101,13 @@ echo "✅ Configuración completada exitosamente para ${TARGET_USER}."
 ```
 
 > [!WARNING]
-> **Pegar scripts multilínea con sangría puede romper sudoers.**
-> Usar siempre la técnica segura de escribir en un archivo temporal (`mktemp`), validar con `visudo -cf "$tmp"` e instalar con `install -m 0440`. Si `visudo` detecta un error de sintaxis, no modificará `/etc/sudoers.d/`, protegiendo el acceso administrativo del sistema.
+> **Ojo: pegar scripts de varias líneas con sangría puede dañar sudoers.**
+> Siempre escribí primero a un archivo temporal (`mktemp`), validalo con `visudo -cf "$tmp"` y hasta después instalalo con `install -m 0440`. Si `visudo` encuentra un error de sintaxis, no toca `/etc/sudoers.d/` y no te quedás sin acceso de administrador.
 
 > [!TIP]
-> Puedes configurar de golpe todos los usuarios de la estación de trabajo:
+> Si querés dejar listas de un solo todas las cuentas fijas de la estación:
 > ```bash
-> for u in omarchy niri sura nyxuri nyxuri-test; do
+> for u in omarchy niri niri-classic niri-upstream nyxuri alexsh; do
 >     if id "$u" &>/dev/null; then
 >         sudo bash -c "printf '%s\n' '$u ALL=(ALL) NOPASSWD: ALL' 'Defaults:$u verifypw = any' > /tmp/s && visudo -cf /tmp/s && install -o root -g root -m 0440 /tmp/s /etc/sudoers.d/04_$u && rm -f /tmp/s"
 >     fi
@@ -115,13 +118,13 @@ echo "✅ Configuración completada exitosamente para ${TARGET_USER}."
 
 ## 🔍 Pasos de Verificación Manual
 
-Comprueba el correcto funcionamiento mediante los siguientes comandos:
+Para confirmar que todo quedó bien, corré esto:
 
 1. **Prueba de validación no interactiva (`sudo -n -v`):**
    ```bash
    sudo -k && sudo -n -v
    ```
-   *Debe salir inmediatamente con código 0 y sin pedir contraseña.*
+   *Tiene que salir de inmediato con código 0, sin pedirte la contraseña.*
 
 2. **Ejecución como superusuario en modo no interactivo:**
    ```bash
@@ -133,7 +136,7 @@ Comprueba el correcto funcionamiento mediante los siguientes comandos:
    ```bash
    sudo visudo -c
    ```
-   *Cada archivo evaluado debe responder con `... parsed OK`.*
+   *Cada archivo tiene que responder `... parsed OK`.*
 
 ---
 
