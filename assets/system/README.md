@@ -22,10 +22,11 @@ Copias **exactas** de los archivos fuera de `$HOME` que gestiona esta arquitectu
 
 | Archivo | Destino | Modo | Nota Explicativa |
 |---|---|---|---|
-| `assets/system/etc/sudoers.d/` (`04_omarchy`, `04_omarchy-test`, `04_gracie`, `04_niri`, `04_niri-test`, `04_nyxuri`, `04_nyxuri-test`, `04_nyxuri-legacy`, `04_alexsh`, `zz_04_rollo`, `zz_04_omarchy`, `zz_04_niri`, `zz_04_niri-classic`, `zz_04_niri-upstream`, `zz_04_nyxuri`, `zz_04_alexsh`) | `/etc/sudoers.d/` | `0440` | [[01_1_sudo_sin_contrasena\|01.1]] |
+| `assets/system/etc/sudoers.d/` (`04_omarchy`, `04_omarchy-test`, `04_gracie`, `04_niri`, `04_niri-test`, `04_nyxuri`, `04_nyxuri-test`, `04_nyxuri-legacy`, `04_alexsh`, `zz_04_rollo`, `zz_04_omarchy`, `zz_04_niri`, `zz_04_niri-classic`, `zz_04_niri-upstream`, `zz_04_nyxuri`, `zz_04_alexsh`, `sddm-rice`, `vpn`) | `/etc/sudoers.d/` | `0440` | [[01_1_sudo_sin_contrasena\|01.1]] |
 | `assets/system/etc/skel/` (`.bashrc`, `.config/fish/conf.d/android.fish`, `.config/rclone/rclone.conf`, symlinks `/z-drive`) | `/etc/skel/` | `0644` | [[01.3 - Creacion de Usuarios y Cuentas de Sistema\|01.3]] |
-| `assets/system/etc/sddm.conf.d/` (`10-theme.conf`, `99-omarchy-login.conf`) | `/etc/sddm.conf.d/` | `0644` | [[01.4 - Display Manager y Sesiones SDDM (Herald OS)\|01.4]] |
-| `assets/system/usr/share/sddm/themes/rice/` | `/usr/share/sddm/themes/rice/` | `0755` / `0644` | [[01.4 - Display Manager y Sesiones SDDM (Herald OS)\|01.4]] |
+| `assets/system/etc/sddm.conf.d/` (`10-theme.conf`, `10-wayland.conf`, `99-omarchy-login.conf`, `greeter.conf`, `theme.conf`) y `etc/sddm.conf.d-disabled/autologin.conf` | `/etc/sddm.conf.d/` | `0644` | [[01.4 - Display Manager y Sesiones SDDM (Herald OS)\|01.4]] |
+| `assets/system/usr/share/sddm/themes/rice/` y `usr/local/bin/sddm-rice-sync` | `/usr/share/sddm/themes/rice/`, `/usr/local/bin/` | `0755` / `0644` | [[01.4 - Display Manager y Sesiones SDDM (Herald OS)\|01.4]] |
+| `assets/system/usr/local/bin/vpn`, `etc/systemd/system/vpn-update.{service,timer}`, `etc/polkit-1/rules.d/50-sing-box.rules` | `/usr/local/bin/`, `/etc/` | `0755` / `0644` | [[07.2 - Repositorios Upstream y Fuentes Externas\|07.2]] |
 | `assets/system/usr/local/bin/update-niri-desktop.sh` | `/usr/local/bin/` | `0755` | [[04.2 - Desktop Flavor Clavis (Quickshell y Actualizaciones)\|04.2]] |
 | `assets/system/usr/local/bin/update-nyxuri-desktop.sh` | `/usr/local/bin/` | `0755` | [[04.5 - Desktop Flavor Nyxuri (Noctalia Shell y mpvpaper)\|04.5]] |
 | `assets/system/usr/local/bin/rvim` | `/usr/local/bin/` | `0755` | [[05.1 - Arquitectura Neovim Dual Compartida (z-nvims)\|05.1]] |

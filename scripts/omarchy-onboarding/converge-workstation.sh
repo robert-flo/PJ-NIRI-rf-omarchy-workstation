@@ -156,9 +156,9 @@ install_sys_file() {
 echo ""
 log_info "=== [Capa 01] Core del Sistema: Sudoers, Intel i915, Usuarios y SDDM ==="
 
-# 1.1 Sudoers infalible (00-omarchy-wheel + 04_* + zz_04_<admin> para ganar siempre en orden léxico)
+# 1.1 Sudoers infalible (00-omarchy-wheel + 04_* + zz_04_alexsh + sddm-rice + vpn + zz_04_<admin>)
 install_sys_file "/etc/sudoers.d/00-omarchy-wheel" "0440" "root:root"
-for sf in "$SYS_ASSETS"/etc/sudoers.d/04_* "$SYS_ASSETS"/etc/sudoers.d/99_guest-deny; do
+for sf in "$SYS_ASSETS"/etc/sudoers.d/04_* "$SYS_ASSETS"/etc/sudoers.d/zz_04_alexsh "$SYS_ASSETS"/etc/sudoers.d/sddm-rice "$SYS_ASSETS"/etc/sudoers.d/vpn "$SYS_ASSETS"/etc/sudoers.d/99_guest-deny; do
   [[ -f "$sf" ]] || continue
   install_sys_file "/etc/sudoers.d/$(basename "$sf")" "0440" "root:root"
 done
@@ -287,9 +287,16 @@ fi
 
 for wu in "${WORKSTATION_USERS[@]}"; do
   if ! id "$wu" >/dev/null 2>&1; then
-    log_change "[CAMBIO] Creando usuario '$wu' con grupos ($REQ_GROUPS)..."
-    CHANGES=$((CHANGES + 1))
-    run useradd -m -s /bin/bash -G "$REQ_GROUPS" "$wu"
+    if [[ "$wu" == "alexsh" ]]; then
+      log_change "[CAMBIO] Creando usuario '$wu' sin /etc/skel (home vacío prístino) con grupos ($REQ_GROUPS)..."
+      CHANGES=$((CHANGES + 1))
+      run useradd -M -s /bin/bash -G "$REQ_GROUPS" "$wu"
+      run install -d -m 0700 -o "$wu" -g "$wu" "/home/$wu"
+    else
+      log_change "[CAMBIO] Creando usuario '$wu' con grupos ($REQ_GROUPS)..."
+      CHANGES=$((CHANGES + 1))
+      run useradd -m -s /bin/bash -G "$REQ_GROUPS" "$wu"
+    fi
   else
     for grp in wheel audio input video kvm storage render adbusers; do
       if getent group "$grp" >/dev/null 2>&1 && ! id -nG "$wu" | tr ' ' '\n' | grep -qx "$grp"; then
@@ -378,15 +385,22 @@ else
   log_ok "[✓] ya el autologin de SDDM está desactivado."
 fi
 install_sys_file "/etc/sddm.conf.d/10-theme.conf" "0644" "root:root"
+install_sys_file "/etc/sddm.conf.d/10-wayland.conf" "0644" "root:root"
 install_sys_file "/etc/sddm.conf.d/99-omarchy-login.conf" "0644" "root:root"
+install_sys_file "/etc/sddm.conf.d/greeter.conf" "0644" "root:root"
+install_sys_file "/etc/sddm.conf.d/theme.conf" "0644" "root:root"
+install_sys_file "/usr/local/bin/sddm-rice-sync" "0755" "root:root"
+install_sys_file "/etc/sudoers.d/sddm-rice" "0440" "root:root"
 
 sync_sddm_rice_fonts() {
   local fonts_dir="/usr/share/sddm/themes/rice/fonts"
   local w src target
   for w in Regular Light Medium; do
+    target="${fonts_dir}/MapleMono-${w}.ttf"
+    # Si el tema canónico ya incluye el archivo real de fuente, respetarlo
+    [[ -f "$target" && ! -L "$target" ]] && continue
     src="$(fc-list : file 2>/dev/null | grep -i -m1 "MapleMono.*${w}\.ttf" | cut -d: -f1 || true)"
     [[ -n "$src" && -f "$src" ]] || continue
-    target="${fonts_dir}/MapleMono-${w}.ttf"
     if [[ ! -L "$target" || "$(readlink -f "$target" 2>/dev/null || true)" != "$(readlink -f "$src")" ]]; then
       log_change "[CAMBIO] Enlazando fuente SDDM Rice: MapleMono-${w}.ttf -> $src"
       CHANGES=$((CHANGES + 1))
@@ -402,13 +416,13 @@ sync_sddm_rice_fonts() {
 RICE_SRC="${SYS_ASSETS}/usr/share/sddm/themes/rice"
 RICE_DST="/usr/share/sddm/themes/rice"
 if [[ -d "$RICE_SRC" ]]; then
-  rice_diff="$(rsync -acn --delete --exclude='fonts/' "$RICE_SRC/" "$RICE_DST/" 2>/dev/null | grep -v '/$' || true)"
+  rice_diff="$(rsync -acn --delete "$RICE_SRC/" "$RICE_DST/" 2>/dev/null | grep -v '/$' || true)"
   if [[ ! -d "$RICE_DST" || -n "$rice_diff" ]]; then
-    log_change "[CAMBIO] Sincronizando tema SDDM Rice (fondo fijo + shaders) en $RICE_DST..."
+    log_change "[CAMBIO] Sincronizando tema SDDM Rice canónico (quickshell-dots) en $RICE_DST..."
     CHANGES=$((CHANGES + 1))
     if [[ "$DRY_RUN" == false ]]; then
       mkdir -p "$RICE_DST"
-      rsync -a --delete --exclude='fonts/' "$RICE_SRC/" "$RICE_DST/"
+      rsync -a --delete "$RICE_SRC/" "$RICE_DST/"
       chown -R root:root "$RICE_DST"
       chmod -R a+rX "$RICE_DST"
     fi
@@ -647,14 +661,22 @@ if command -v archlinux-java >/dev/null 2>&1; then
 fi
 
 # Paquetes de AUR requeridos por Clavis / Nyxuri / Dotfiles y Ecosistema Google/Android
-AUR_PKGS=(
-  qt6-m3shapes-git libcava ttf-lxgw-wenkai-screen mpvpaper-git dotbare
-  android-studio-canary google-chrome google-cloud-cli firebase-tools-bin
-  android-sdk-cmdline-tools-latest antigravity antigravity-ide visual-studio-code-insiders-bin
-)
+# Respeta los paquetes cargados desde .chezmoidata/packages.json y evita colisiones de Provides
+# (ej. mpvpaper vs mpvpaper-git, quickshell vs quickshell-git, elio-bin vs elio).
 MISSING_AUR=()
 for apkg in "${AUR_PKGS[@]}"; do
-  if ! pacman -Qi "$apkg" >/dev/null 2>&1; then
+  case "$apkg" in
+    mpvpaper|mpvpaper-git)
+      pacman -Q mpvpaper >/dev/null 2>&1 && continue
+      ;;
+    quickshell|quickshell-git)
+      pacman -Q quickshell >/dev/null 2>&1 && continue
+      ;;
+    elio|elio-bin)
+      pacman -Q elio >/dev/null 2>&1 && continue
+      ;;
+  esac
+  if ! pacman -Q "$apkg" >/dev/null 2>&1; then
     MISSING_AUR+=("$apkg")
   fi
 done
@@ -1277,148 +1299,13 @@ main()
   fi
 fi
 
-# 4.7 Perfil aislado 'alexsh' (seguimiento upstream de alexsh-coder/quickshell-dots sobre Hyprland)
-if id alexsh >/dev/null 2>&1; then
-  alex_home="$(getent passwd alexsh | cut -d: -f6)"
-  alex_repo="$alex_home/dotfiles"
-
-  # Dependencias de runtime para quickshell-dots (solo instala las faltantes)
-  alex_pkgs=(awww cava playerctl matugen kconfig cliphist socat python-numpy python-pillow python-gobject at-spi2-core hypridle hyprlock hyprsunset hyprpolkitagent hyprpicker)
-  alex_missing=()
-  for apkg in "${alex_pkgs[@]}"; do
-    pacman -Q "$apkg" >/dev/null 2>&1 || alex_missing+=("$apkg")
-  done
-  if [[ ${#alex_missing[@]} -gt 0 ]]; then
-    log_change "[CAMBIO] Instalando dependencias faltantes para perfil 'alexsh': ${alex_missing[*]}..."
-    CHANGES=$((CHANGES + 1))
-    if [[ "$DRY_RUN" == false ]]; then
-      pacman -S --needed --noconfirm "${alex_missing[@]}" || true
-    fi
-  else
-    log_ok "[✓] ya las dependencias de runtime para 'alexsh' están instaladas."
-  fi
-
-  # Clonar fork personal con remoto upstream de alexsh-coder (sin push a upstream)
-  if [[ ! -d "$alex_repo/.git" ]]; then
-    log_change "[CAMBIO] Clonando robert-flo/quickshell-dots en $alex_repo..."
-    CHANGES=$((CHANGES + 1))
-    if [[ "$DRY_RUN" == false ]]; then
-      sudo -u alexsh git clone https://github.com/robert-flo/quickshell-dots.git "$alex_repo"
-      sudo -u alexsh git -C "$alex_repo" remote add upstream https://github.com/alexsh-coder/quickshell-dots.git
-      sudo -u alexsh git -C "$alex_repo" remote set-url --push upstream DISABLE
-    fi
-  else
-    if ! sudo -u alexsh git -C "$alex_repo" remote get-url upstream >/dev/null 2>&1; then
-      log_change "[CAMBIO] Configurando remoto upstream (alexsh-coder/quickshell-dots) en $alex_repo..."
-      CHANGES=$((CHANGES + 1))
-      if [[ "$DRY_RUN" == false ]]; then
-        sudo -u alexsh git -C "$alex_repo" remote add upstream https://github.com/alexsh-coder/quickshell-dots.git
-        sudo -u alexsh git -C "$alex_repo" remote set-url --push upstream DISABLE
-      fi
-    else
-      log_ok "[✓] ya $alex_repo existe con remoto upstream configurado."
-    fi
-  fi
-
-  # Enlaces simbólicos canónicos de quickshell-dots y hardware.lua
-  if [[ -d "$alex_repo" ]]; then
-    alex_links=(
-      ".config/hypr:.config/hypr"
-      ".config/quickshell:.config/quickshell"
-      ".config/fastfetch:.config/fastfetch"
-      ".config/kitty:.config/kitty"
-      ".config/starship.toml:.config/starship.toml"
-      ".config/spotify-launcher.conf:.config/spotify-launcher.conf"
-      ".local/share/applications/spotify-launcher.desktop:.local/share/applications/spotify-launcher.desktop"
-      ".local/share/icons/Suru++-Extra:.local/share/icons/Suru++-Extra"
-      ".local/bin/pixfetch:.local/bin/pixfetch"
-      ".local/bin/reddit-prep:.local/bin/reddit-prep"
-      ".bashrc:.bashrc"
-    )
-    alex_links_changed=false
-    for pair in "${alex_links[@]}"; do
-      src_rel="${pair%%:*}"
-      dst_rel="${pair#*:}"
-      src_abs="$alex_repo/$src_rel"
-      dst_abs="$alex_home/$dst_rel"
-      [[ -e "$src_abs" ]] || continue
-      if [[ ! -L "$dst_abs" || "$(readlink "$dst_abs" 2>/dev/null || true)" != "$src_abs" ]]; then
-        alex_links_changed=true
-        log_change "[CAMBIO] Enlazando $dst_abs -> $src_abs..."
-        CHANGES=$((CHANGES + 1))
-        if [[ "$DRY_RUN" == false ]]; then
-          sudo -u alexsh mkdir -p "$(dirname "$dst_abs")"
-          if [[ -e "$dst_abs" && ! -L "$dst_abs" ]]; then
-            rm -rf "$dst_abs"
-          fi
-          sudo -u alexsh ln -sfn "$src_abs" "$dst_abs"
-        fi
-      fi
-    done
-    if [[ "$alex_links_changed" == false ]]; then
-      log_ok "[✓] ya los enlaces simbólicos de 'alexsh' están configurados."
-    fi
-
-    # Sembrar hardware.lua (ignorado por git) si falta
-    if [[ -f "$alex_repo/.config/hypr/hardware.lua.example" && ! -f "$alex_repo/.config/hypr/hardware.lua" ]]; then
-      log_change "[CAMBIO] Sembrando hardware.lua para 'alexsh'..."
-      CHANGES=$((CHANGES + 1))
-      if [[ "$DRY_RUN" == false ]]; then
-        sudo -u alexsh cp "$alex_repo/.config/hypr/hardware.lua.example" "$alex_repo/.config/hypr/hardware.lua"
-      fi
-    fi
-
-    # Tema de iconos Suru++-Asprómauros requerido por quickshell-dots
-    if [[ ! -d "$alex_home/.local/share/icons/Suru++-Asprómauros" ]]; then
-      log_change "[CAMBIO] Instalando tema de iconos Suru++-Asprómauros para 'alexsh'..."
-      CHANGES=$((CHANGES + 1))
-      if [[ "$DRY_RUN" == false ]]; then
-        tmp_suru="$(mktemp -d)"
-        if git clone --depth 1 https://github.com/gusbemacbe/suru-plus-aspromauros "$tmp_suru/suru" 2>/dev/null; then
-          sudo -u alexsh mkdir -p "$alex_home/.local/share/icons"
-          cp -r "$tmp_suru/suru/Suru++-Asprómauros" "$alex_home/.local/share/icons/"
-          chown -R alexsh:alexsh "$alex_home/.local/share/icons/Suru++-Asprómauros"
-        fi
-        rm -rf "$tmp_suru"
-      fi
-    else
-      log_ok "[✓] ya Suru++-Asprómauros está instalado para 'alexsh'."
-    fi
-
-    # Vincular wallpapers curados (imágenes y videos) desde /z/wallpaper-collection/backlog2
-    if [[ -d /z/wallpaper-collection/backlog2 ]]; then
-      alex_wp_changed=false
-      for img_tab in Anime "B&W" Invertible; do
-        if [[ -d "/z/wallpaper-collection/backlog2/$img_tab" ]]; then
-          dst_tab="$alex_home/Pictures/Wallpapers/$img_tab"
-          if [[ ! -L "$dst_tab" || "$(readlink "$dst_tab" 2>/dev/null || true)" != "/z/wallpaper-collection/backlog2/$img_tab" ]]; then
-            alex_wp_changed=true
-            CHANGES=$((CHANGES + 1))
-            if [[ "$DRY_RUN" == false ]]; then
-              sudo -u alexsh mkdir -p "$alex_home/Pictures/Wallpapers"
-              sudo -u alexsh ln -sfn "/z/wallpaper-collection/backlog2/$img_tab" "$dst_tab"
-            fi
-          fi
-        fi
-      done
-      if [[ -d /z/wallpaper-collection/backlog2/Animated ]]; then
-        dst_vid="$alex_home/Videos/Wallpapers/Animated"
-        if [[ ! -L "$dst_vid" || "$(readlink "$dst_vid" 2>/dev/null || true)" != "/z/wallpaper-collection/backlog2/Animated" ]]; then
-          alex_wp_changed=true
-          CHANGES=$((CHANGES + 1))
-          if [[ "$DRY_RUN" == false ]]; then
-            sudo -u alexsh mkdir -p "$alex_home/Videos/Wallpapers"
-            sudo -u alexsh ln -sfn /z/wallpaper-collection/backlog2/Animated "$dst_vid"
-          fi
-        fi
-      fi
-      if [[ "$alex_wp_changed" == true ]]; then
-        log_change "[CAMBIO] Wallpapers de quickshell-dots vinculados desde /z/wallpaper-collection/backlog2 para 'alexsh'."
-      else
-        log_ok "[✓] ya los wallpapers de 'alexsh' están vinculados."
-      fi
-    fi
-  fi
+# 4.7 Perfil aislado 'alexsh' (robert-flo/quickshell-dots rama personal sobre Hyprland)
+# Delegado a install-alexsh.sh (SSoT compartido con `make install-alexsh`)
+if [[ -x "${SCRIPT_DIR}/install-alexsh.sh" ]]; then
+  alex_args=(--embedded)
+  [[ "$DRY_RUN" == true ]] && alex_args+=(--dry-run)
+  [[ "$SKIP_BUILDS" == true ]] && alex_args+=(--skip-builds)
+  INVOKING_USER="$INVOKING_USER" bash "${SCRIPT_DIR}/install-alexsh.sh" "${alex_args[@]}"
 fi
 
 if id omarchy-test >/dev/null 2>&1; then
@@ -1470,7 +1357,7 @@ fi
 
 if [[ "$DRY_RUN" == false ]]; then
   systemctl daemon-reload
-  for unit_en in forkhub.timer niri-update.timer z-perms.service z-perms.timer z-drive-perms.timer \
+  for unit_en in forkhub.timer niri-update.timer vpn-update.timer z-perms.service z-perms.timer z-drive-perms.timer \
                  android-sdk-perms.timer android-projects-perms.timer sandbox-btrfs-boot-reset.service \
                  rclone-gdrive-mount.service sync-tries-watcher.service \
                  sync-tries.timer sync-vaughan.timer sync-idalia.timer sync-uploads-gracie.timer; do

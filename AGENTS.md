@@ -64,7 +64,7 @@ Este repositorio (`PJ-NIRI-rf-omarchy-workstation`) persigue una visión fundame
   - `nyxuri-test`: Entorno de pruebas y testbench para Nyxuri Edge (desechable, auto-regenerado en login).
   - `nyxuri-legacy`: Entorno de escritorio bajo Nyxuri Stable (tag `v3.1.0` de upstream, desechable, auto-regenerado en login).
   - `omarchy-test`: Entorno de pruebas y testbench para Omarchy 4.6 (desechable, auto-regenerado en login).
-  - `alexsh`: Entorno persistente y aislado para observar la evolución upstream de `alexsh-coder/quickshell-dots` sobre Hyprland (fork `robert-flo/quickshell-dots`, excluido de `rf-dotfiles` y sincronizado vía `forkhub`).
+  - `alexsh`: Entorno persistente y aislado para la experiencia completa de `alexsh-coder/quickshell-dots` sobre Hyprland (fork `robert-flo/quickshell-dots`, rama `personal` con estrategia `adr0024` en `forkhub`, excluido de `rf-dotfiles` y `/etc/skel`, gestionado vía `scripts/omarchy-onboarding/install-alexsh.sh` / `make install-alexsh`).
   - `guest`: Entorno amnésico volátil montado en RAM (`tmpfs` 8GB, destrucción inmediata al logout).
   - `sandbox`: Entorno amnésico desechable de alto rendimiento sobre Btrfs CoW (aceleración GPU nativa, rollback automático en 3 capas al arranque, login y logout).
   - *Nota sobre usuarios desechables:* `disposable-session-manager.sh` gestiona la purga amnésica y el re-despliegue canónico vía Chezmoi SSoT en cada login vía PAM `open_session`.
