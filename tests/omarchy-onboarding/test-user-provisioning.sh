@@ -1,0 +1,502 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# test-user-provisioning.sh — Suite autocontenida con stubs para el helper
+#                             compartido de provisión sin /etc/skel y wipe seguro
+# ==============================================================================
+# No requiere privilegios de root ni toca cuentas reales del host.
+# Uso:
+#   bash tests/omarchy-onboarding/test-user-provisioning.sh
+# ==============================================================================
+
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+HELPER="${REPO}/scripts/omarchy-onboarding/lib-user-provisioning.sh"
+
+W="$(mktemp -d)"
+trap 'rm -rf "$W"' EXIT
+
+FALLOS=0
+ok()    { echo "  [OK]   $*"; }
+fallo() { echo "  [FALLO] $*"; FALLOS=$((FALLOS + 1)); }
+
+# Preparar entorno aislado con stubs en PATH y /home temporal
+STUB_BIN="${W}/bin"
+STATE_DIR="${W}/state"
+HOME_ROOT="${W}/home"
+CALLS_LOG="${STATE_DIR}/calls.log"
+PASSWD_DB="${STATE_DIR}/passwd.txt"
+SESSIONS_DB="${STATE_DIR}/sessions.txt"
+PGREP_STATE="${STATE_DIR}/pgrep_remaining.txt"
+
+mkdir -p "$STUB_BIN" "$STATE_DIR" "$HOME_ROOT"
+
+cat > "${PASSWD_DB}" <<EOF
+root:x:0:0:root:/root:/bin/bash
+rollo:x:1000:1000:Admin:${HOME_ROOT}/rollo:/bin/bash
+niri:x:1002:1002:Niri:${HOME_ROOT}/niri:/bin/bash
+niri-test:x:1003:1003:Niri Test:${HOME_ROOT}/niri-test:/bin/bash
+alexsh:x:1010:1010:Alexsh:${HOME_ROOT}/alexsh:/bin/bash
+EOF
+
+# --- Stubs ---
+cat > "${STUB_BIN}/useradd" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "useradd $*" >> "${TEST_CALLS_LOG}"
+exit 0
+EOF
+
+cat > "${STUB_BIN}/userdel" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "userdel $*" >> "${TEST_CALLS_LOG}"
+echo "ERROR: userdel nunca debe invocarse" >&2
+exit 99
+EOF
+
+cat > "${STUB_BIN}/loginctl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "loginctl $*" >> "${TEST_CALLS_LOG}"
+if [[ "${1:-}" == "list-sessions" ]]; then
+  if [[ -f "${TEST_SESSIONS_DB}" ]]; then
+    cat "${TEST_SESSIONS_DB}"
+  fi
+  exit 0
+fi
+exit 0
+EOF
+
+cat > "${STUB_BIN}/systemctl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "systemctl $*" >> "${TEST_CALLS_LOG}"
+exit 0
+EOF
+
+cat > "${STUB_BIN}/pgrep" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "pgrep $*" >> "${TEST_CALLS_LOG}"
+if [[ ! -f "${TEST_PGREP_STATE}" ]]; then
+  exit 1
+fi
+val="$(cat "${TEST_PGREP_STATE}")"
+if [[ "$val" == "sticky" ]]; then
+  echo "42424"
+  exit 0
+fi
+if [[ "$val" =~ ^[0-9]+$ && "$val" -gt 0 ]]; then
+  echo $((val - 1)) > "${TEST_PGREP_STATE}"
+  echo "4200${val}"
+  exit 0
+fi
+exit 1
+EOF
+
+cat > "${STUB_BIN}/getent" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "passwd" ]]; then
+  if [[ $# -eq 1 ]]; then
+    cat "${TEST_PASSWD_DB}"
+    exit 0
+  fi
+  user="$2"
+  line="$(awk -F: -v u="$user" '$1 == u { print; found=1; exit } END { exit !found }' "${TEST_PASSWD_DB}")" || exit 2
+  printf '%s\n' "$line"
+  exit 0
+fi
+exec /usr/bin/getent "$@"
+EOF
+
+cat > "${STUB_BIN}/id" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+flag=""
+target=""
+case "${1:-}" in
+  -u|-g|-un|-gn)
+    flag="$1"
+    target="${2:-}"
+    ;;
+  *)
+    target="${1:-}"
+    ;;
+esac
+
+if [[ -z "$target" ]]; then
+  target="${TEST_CURRENT_USER:-rollo}"
+fi
+
+line="$(awk -F: -v u="$target" '$1 == u { print; found=1; exit } END { exit !found }' "${TEST_PASSWD_DB}")" || exit 1
+IFS=: read -r uname _ uid gid _ _ _ <<< "$line"
+case "$flag" in
+  -u)  printf '%s\n' "$uid" ;;
+  -g)  printf '%s\n' "$gid" ;;
+  -un) printf '%s\n' "$uname" ;;
+  -gn) printf '%s\n' "$uname" ;;
+  "")  printf 'uid=%s(%s) gid=%s(%s)\n' "$uid" "$uname" "$gid" "$uname" ;;
+esac
+EOF
+
+cat > "${STUB_BIN}/install" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "install $*" >> "${TEST_CALLS_LOG}"
+# Reconstruir invocación para -d omitiendo -o/-g (no requiere root en pruebas)
+is_dir=false
+mode=""
+args=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -d) is_dir=true; shift ;;
+    -m) mode="$2"; shift 2 ;;
+    -o|-g) shift 2 ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+if [[ "$is_dir" == true ]]; then
+  if [[ -n "$mode" ]]; then
+    exec /usr/bin/install -d -m "$mode" "${args[@]}"
+  else
+    exec /usr/bin/install -d "${args[@]}"
+  fi
+fi
+exec /usr/bin/install "$@"
+EOF
+
+chmod +x "${STUB_BIN}"/*
+
+export PATH="${STUB_BIN}:${PATH}"
+export TEST_CALLS_LOG="${CALLS_LOG}"
+export TEST_PASSWD_DB="${PASSWD_DB}"
+export TEST_SESSIONS_DB="${SESSIONS_DB}"
+export TEST_PGREP_STATE="${PGREP_STATE}"
+export TEST_CURRENT_USER="rollo"
+export UP_HOME_ROOT="${HOME_ROOT}"
+export UP_ADMIN_USER="rollo"
+export UP_STOP_TIMEOUT="0.25"
+export UP_POLL_INTERVAL="0.05"
+
+reset_state() {
+  : > "${CALLS_LOG}"
+  : > "${SESSIONS_DB}"
+  rm -f "${PGREP_STATE}"
+}
+
+assert_no_userdel() {
+  if grep -q '^userdel ' "${CALLS_LOG}"; then
+    fallo "se invocó userdel (prohibido): $(grep '^userdel ' "${CALLS_LOG}")"
+  else
+    ok "cero invocaciones a userdel"
+  fi
+}
+
+if [[ ! -f "${HELPER}" ]]; then
+  echo "ERROR: Helper no encontrado en ${HELPER}" >&2
+  exit 1
+fi
+
+# shellcheck source=../../scripts/omarchy-onboarding/lib-user-provisioning.sh
+source "${HELPER}"
+
+echo "[1] Creación de usuario nuevo con useradd -M + home vacío 0700 sin /etc/skel"
+reset_state
+rm -rf "${HOME_ROOT}/perfil-nuevo"
+up_create_user_no_skel --shell /bin/bash --groups "wheel,video" "perfil-nuevo"
+if grep -q '^useradd -M ' "${CALLS_LOG}"; then
+  ok "usó useradd -M"
+else
+  fallo "no usó useradd -M: $(cat "${CALLS_LOG}")"
+fi
+if grep -qE '^useradd .* -m( |$)' "${CALLS_LOG}"; then
+  fallo "invocó useradd -m (prohibido)"
+else
+  ok "nunca invocó useradd -m"
+fi
+if grep -q "install -d -m 0700 -o perfil-nuevo -g perfil-nuevo ${HOME_ROOT}/perfil-nuevo" "${CALLS_LOG}"; then
+  ok "invocó install -d -m 0700 -o perfil-nuevo -g perfil-nuevo"
+else
+  fallo "llamada install inesperada: $(cat "${CALLS_LOG}")"
+fi
+if [[ -d "${HOME_ROOT}/perfil-nuevo" ]]; then
+  ok "home creado en disco"
+else
+  fallo "home no creado"
+fi
+if [[ "$(stat -c '%a' "${HOME_ROOT}/perfil-nuevo")" == "700" ]]; then
+  ok "permisos exactos 0700"
+else
+  fallo "permisos inesperados: $(stat -c '%a' "${HOME_ROOT}/perfil-nuevo")"
+fi
+if [[ -z "$(ls -A "${HOME_ROOT}/perfil-nuevo")" ]]; then
+  ok "home completamente vacío (sin /etc/skel)"
+else
+  fallo "home no está vacío"
+fi
+
+echo "[2] Creación con --uid explícito (amnésicos guest/sandbox) también usa useradd -M"
+reset_state
+rm -rf "${HOME_ROOT}/guest"
+up_create_user_no_skel --uid 1007 --shell /bin/bash --groups "render,video" "guest"
+if grep -q '^useradd -M -u 1007 -s /bin/bash -G render,video ' "${CALLS_LOG}"; then
+  ok "usó useradd -M -u 1007"
+else
+  fallo "args inesperados: $(cat "${CALLS_LOG}")"
+fi
+if [[ -d "${HOME_ROOT}/guest" && -z "$(ls -A "${HOME_ROOT}/guest")" ]]; then
+  ok "home de guest creado vacío 0700"
+else
+  fallo "home de guest incorrecto"
+fi
+
+echo "[3] Creación en modo --dry-run no muta el sistema"
+reset_state
+rm -rf "${HOME_ROOT}/simulado"
+up_create_user_no_skel --dry-run --groups "wheel" "simulado" >/dev/null
+if [[ ! -e "${HOME_ROOT}/simulado" ]]; then
+  ok "--dry-run no creó directorio"
+else
+  fallo "--dry-run creó directorio"
+fi
+if [[ ! -s "${CALLS_LOG}" ]]; then
+  ok "--dry-run no ejecutó useradd ni install"
+else
+  fallo "--dry-run ejecutó comandos: $(cat "${CALLS_LOG}")"
+fi
+
+echo "[4] Bloqueo incondicional sobre root (incluso con FORCE=1 y --dry-run)"
+reset_state
+set +e
+FORCE=1 up_wipe_and_recreate_home --force "root" >/dev/null 2>&1; rc_root=$?
+up_wipe_and_recreate_home --dry-run "root" >/dev/null 2>&1; rc_root_dry=$?
+set -e
+if [[ $rc_root -ne 0 ]]; then
+  ok "root bloqueado (exit ${rc_root})"
+else
+  fallo "root NO fue bloqueado"
+fi
+if [[ $rc_root_dry -ne 0 ]]; then
+  ok "root bloqueado también en --dry-run (exit ${rc_root_dry})"
+else
+  fallo "root no bloqueado en --dry-run"
+fi
+if [[ ! -s "${CALLS_LOG}" ]]; then
+  ok "sin llamadas mutantes para root"
+else
+  fallo "llamadas inesperadas para root: $(cat "${CALLS_LOG}")"
+fi
+
+echo "[5] Bloqueo incondicional sobre cuenta administradora invocadora (<admin>)"
+reset_state
+mkdir -p "${HOME_ROOT}/rollo"
+printf 'importante\n' > "${HOME_ROOT}/rollo/dato.txt"
+set +e
+FORCE=1 up_wipe_and_recreate_home --force "rollo" >/dev/null 2>&1; rc_admin=$?
+SUDO_USER="rollo" FORCE=1 UP_ADMIN_USER="" up_wipe_and_recreate_home --force "rollo" >/dev/null 2>&1; rc_sudo=$?
+set -e
+if [[ $rc_admin -ne 0 ]]; then
+  ok "admin bloqueado vía UP_ADMIN_USER (exit ${rc_admin})"
+else
+  fallo "admin NO bloqueado"
+fi
+if [[ $rc_sudo -ne 0 ]]; then
+  ok "admin bloqueado vía SUDO_USER (exit ${rc_sudo})"
+else
+  fallo "admin NO bloqueado vía SUDO_USER"
+fi
+if [[ -f "${HOME_ROOT}/rollo/dato.txt" ]]; then
+  ok "home de admin intacto"
+else
+  fallo "home de admin fue alterado"
+fi
+assert_no_userdel
+
+echo "[6] Aborto limpio ante sesión interactiva activa (sin matar la sesión)"
+reset_state
+mkdir -p "${HOME_ROOT}/niri-test"
+printf 'vivo\n' > "${HOME_ROOT}/niri-test/estado.txt"
+cat > "${SESSIONS_DB}" <<'EOF'
+3 1003 niri-test - 812 manager - no -
+9 1003 niri-test seat0 1500 user tty3 no -
+EOF
+set +e
+up_wipe_and_recreate_home --disposable "niri-test" >/dev/null 2>&1; rc_active=$?
+set -e
+if [[ $rc_active -ne 0 ]]; then
+  ok "abortó ante sesión interactiva activa (exit ${rc_active})"
+else
+  fallo "no abortó con sesión activa"
+fi
+if [[ -f "${HOME_ROOT}/niri-test/estado.txt" ]]; then
+  ok "home conservado intacto"
+else
+  fallo "home fue borrado con sesión activa"
+fi
+if grep -qE '^(systemctl stop|loginctl terminate-user)' "${CALLS_LOG}"; then
+  fallo "intentó matar sesión activa: $(cat "${CALLS_LOG}")"
+else
+  ok "no mató ni detuvo la sesión activa"
+fi
+
+echo "[7] Paso limpio cuando solo existe sesión manager de linger + parada de user@<uid>.service + espera a 0 procesos + UID/GID preservado"
+reset_state
+mkdir -p "${HOME_ROOT}/niri-test/.config"
+printf 'viejo\n' > "${HOME_ROOT}/niri-test/.bashrc"
+printf 'residuo\n' > "${HOME_ROOT}/niri-test/.config/omarchy.conf"
+cat > "${SESSIONS_DB}" <<'EOF'
+3 1003 niri-test - 812 manager - no -
+EOF
+echo "2" > "${PGREP_STATE}"
+up_wipe_and_recreate_home --disposable "niri-test" </dev/null >/dev/null
+if grep -q '^systemctl stop user@1003\.service$' "${CALLS_LOG}"; then
+  ok "detuvo user@1003.service"
+else
+  fallo "no detuvo user@1003.service: $(cat "${CALLS_LOG}")"
+fi
+pgrep_count="$(grep -c '^pgrep -u 1003$' "${CALLS_LOG}" || true)"
+if [[ "$pgrep_count" -ge 3 ]]; then
+  ok "esperó hasta confirmar 0 procesos (${pgrep_count} sondeos pgrep)"
+else
+  fallo "no esperó a 0 procesos (sondeos: ${pgrep_count})"
+fi
+if grep -q "install -d -m 0700 -o 1003 -g 1003 ${HOME_ROOT}/niri-test" "${CALLS_LOG}"; then
+  ok "recreó home con UID:GID exacto (1003:1003) y 0700"
+else
+  fallo "install no preservó UID:GID: $(cat "${CALLS_LOG}")"
+fi
+if [[ -d "${HOME_ROOT}/niri-test" && -z "$(ls -A "${HOME_ROOT}/niri-test")" ]]; then
+  ok "home recreado vacío sin /etc/skel"
+else
+  fallo "home no quedó vacío"
+fi
+if [[ "$(stat -c '%a' "${HOME_ROOT}/niri-test")" == "700" ]]; then
+  ok "permisos 0700 verificados"
+else
+  fallo "permisos incorrectos"
+fi
+assert_no_userdel
+
+echo "[8] Aborto seguro si persisten procesos vivos tras timeout (sin borrar home)"
+reset_state
+mkdir -p "${HOME_ROOT}/niri-test"
+printf 'protegido\n' > "${HOME_ROOT}/niri-test/keep.txt"
+echo "sticky" > "${PGREP_STATE}"
+set +e
+up_wipe_and_recreate_home --disposable "niri-test" </dev/null >/dev/null 2>&1; rc_stuck=$?
+set -e
+if [[ $rc_stuck -ne 0 ]]; then
+  ok "abortó ante procesos persistentes (exit ${rc_stuck})"
+else
+  fallo "no abortó con procesos colgados"
+fi
+if [[ -f "${HOME_ROOT}/niri-test/keep.txt" ]]; then
+  ok "home NO fue borrado al haber procesos colgados"
+else
+  fallo "borró el home con procesos vivos"
+fi
+assert_no_userdel
+
+echo "[9] Confirmación [s/N] obligatoria en perfil persistente y bypass con FORCE=1"
+reset_state
+mkdir -p "${HOME_ROOT}/niri"
+printf 'persistente\n' > "${HOME_ROOT}/niri/work.txt"
+set +e
+up_wipe_and_recreate_home --persistent "niri" <<< "n" >/dev/null 2>&1; rc_no=$?
+up_wipe_and_recreate_home --persistent "niri" </dev/null >/dev/null 2>&1; rc_eof=$?
+set -e
+if [[ $rc_no -ne 0 ]]; then
+  ok "rechazó con respuesta 'n' (exit ${rc_no})"
+else
+  fallo "no rechazó con 'n'"
+fi
+if [[ $rc_eof -ne 0 ]]; then
+  ok "rechazó sin entrada interactiva/EOF (exit ${rc_eof})"
+else
+  fallo "no rechazó con EOF"
+fi
+if [[ -f "${HOME_ROOT}/niri/work.txt" ]]; then
+  ok "home persistente intacto tras rechazo"
+else
+  fallo "home alterado tras rechazo"
+fi
+
+# Aceptación interactiva 's'
+reset_state
+up_wipe_and_recreate_home --persistent "niri" <<< "s" >/dev/null
+if [[ -d "${HOME_ROOT}/niri" && -z "$(ls -A "${HOME_ROOT}/niri")" ]]; then
+  ok "confirmación 's' completó wipe seguro"
+else
+  fallo "confirmación 's' falló"
+fi
+
+# Bypass con FORCE=1 sin stdin
+reset_state
+printf 'otro\n' > "${HOME_ROOT}/niri/work2.txt"
+FORCE=1 up_wipe_and_recreate_home --persistent "niri" </dev/null >/dev/null
+if [[ -d "${HOME_ROOT}/niri" && -z "$(ls -A "${HOME_ROOT}/niri")" ]]; then
+  ok "FORCE=1 saltó confirmación y completó wipe seguro"
+else
+  fallo "FORCE=1 falló"
+fi
+assert_no_userdel
+
+echo "[10] Modo --dry-run en wipe no modifica nada ni ejecuta comandos mutantes"
+reset_state
+mkdir -p "${HOME_ROOT}/alexsh"
+printf 'intocable\n' > "${HOME_ROOT}/alexsh/config.lua"
+out_dry="$(up_wipe_and_recreate_home --dry-run --persistent "alexsh" 2>&1)"
+if [[ -f "${HOME_ROOT}/alexsh/config.lua" ]]; then
+  ok "--dry-run preservó el home existente"
+else
+  fallo "--dry-run alteró el home"
+fi
+if grep -qE '^(systemctl |install |userdel )' "${CALLS_LOG}"; then
+  fallo "--dry-run ejecutó comandos mutantes: $(cat "${CALLS_LOG}")"
+else
+  ok "--dry-run no ejecutó systemctl/install/userdel"
+fi
+if echo "${out_dry}" | grep -q 'systemctl stop user@1010\.service'; then
+  ok "--dry-run reportó parada prevista de user@1010.service"
+else
+  fallo "--dry-run no reportó parada prevista: ${out_dry}"
+fi
+if echo "${out_dry}" | grep -q "install -d -m 0700 -o 1010 -g 1010 ${HOME_ROOT}/alexsh"; then
+  ok "--dry-run reportó recreación prevista 0700 con UID:GID 1010:1010"
+else
+  fallo "--dry-run no reportó recreación prevista: ${out_dry}"
+fi
+
+echo "[11] Idempotencia de up_create_user_no_skel en cuenta existente y validación de flags sin valor"
+reset_state
+mkdir -p "${HOME_ROOT}/niri"
+printf 'keep-idempotent\n' > "${HOME_ROOT}/niri/data.txt"
+up_create_user_no_skel --groups "wheel" "niri"
+if [[ ! -s "${CALLS_LOG}" ]]; then
+  ok "cuenta existente con home: cero llamadas a useradd/install"
+else
+  fallo "cuenta existente invocó comandos innecesarios: $(cat "${CALLS_LOG}")"
+fi
+if [[ -f "${HOME_ROOT}/niri/data.txt" ]]; then
+  ok "home existente preservado intacto"
+else
+  fallo "home existente fue alterado"
+fi
+set +e
+up_create_user_no_skel --groups >/dev/null 2>&1; rc_missing_val=$?
+set -e
+if [[ $rc_missing_val -eq 2 ]]; then
+  ok "flag sin argumento rechazado limpiamente (exit 2)"
+else
+  fallo "flag sin argumento devolvió exit ${rc_missing_val}, se esperaba 2"
+fi
+
+echo ""
+if [[ $FALLOS -eq 0 ]]; then
+  echo "RESULTADO: OK (todas las pruebas pasaron)"
+else
+  echo "RESULTADO: ${FALLOS} fallo(s)"
+  exit 1
+fi
