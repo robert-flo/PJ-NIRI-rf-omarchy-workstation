@@ -4,7 +4,7 @@ Este directorio contiene los módulos, asistentes y herramientas operativas suby
 
 > [!NOTE]
 > **Puerta de Entrada Canónica:**
-> No es necesario invocar manualmente los scripts de estos subdirectorios para tareas comunes. Utiliza la interfaz estandarizada del [`Makefile`](file:///home/rollo/Work/tries/2026-11-08-robert-flo-PJ-NIRI-rf-omarchy-workstation/Makefile) en la raíz del repositorio (`make install`, `make converge`, `make doctor`, etc.). Consulta [[07.5 - Catalogo y Manual de Herramientas CLI del Playbook]] para el catálogo detallado.
+> No es necesario invocar manualmente los scripts de estos subdirectorios para tareas comunes. Utiliza la interfaz estandarizada del [`Makefile`](../Makefile) en la raíz del repositorio (`make install`, `make converge`, `make doctor`, etc.). Consulta [[07.5 - Catalogo y Manual de Herramientas CLI del Playbook]] para el catálogo detallado.
 
 ---
 

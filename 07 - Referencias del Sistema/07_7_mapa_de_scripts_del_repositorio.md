@@ -27,7 +27,7 @@ Acá tenés la radiografía completa y al día de todo lo que vive regado bajo `
 
 > [!IMPORTANT]
 > **Alcance de esta nota:**
-> Este documento retrata estrictamente el estado actual del árbol `scripts/` (40 scripts ejecutables/librerías principales más pruebas auxiliares embebidas), sus puntos de entrada reales y los solapamientos o desfases visibles hoy en el código.
+> Este documento retrata estrictamente el estado actual del árbol `scripts/` (43 scripts ejecutables/librerías principales más pruebas auxiliares embebidas), sus puntos de entrada reales y los solapamientos o desfases visibles hoy en el código.
 
 ---
 
@@ -35,7 +35,7 @@ Acá tenés la radiografía completa y al día de todo lo que vive regado bajo `
 
 ```text
 scripts/
-├── README.md                                 (38 lín.)  Resumen operativo del directorio
+├── README.md                                 (41 lín.)  Resumen operativo del directorio
 ├── validate_vault.py                         (133 lín.) Validador de frontmatter, wikilinks y fences del vault
 │
 ├── omarchy-onboarding/                       Bootstrap de máquinas (PADRE/HIJA), convergencia y regeneración de usuarios

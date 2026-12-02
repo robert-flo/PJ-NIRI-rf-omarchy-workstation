@@ -161,10 +161,13 @@ PJ-NIRI-rf-omarchy-workstation/
 │   ├── 07.3 - Guia de Video Showcase y Recursos Audiovisuales.md
 │   ├── 07.4 - Archivos de Sistema de Referencia (assets-system).md
 │   ├── 07.5 - Catalogo y Manual de Herramientas CLI del Playbook.md
-│   └── 07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md
-├── docs/adr/                                          # Registros de Decisiones de Arquitectura (ADR 0001, 0002)
+│   ├── 07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md
+│   └── 07_7_mapa_de_scripts_del_repositorio.md
+├── docs/adr/                                          # Registros de Decisiones de Arquitectura (ADR 0001–0004)
 ├── scripts/
 │   ├── omarchy-onboarding/onboard-machine.sh          # Asistente idempotente de onboarding (PADRE / HIJA)
+│   ├── omarchy-onboarding/lib-user-provisioning.sh    # Helper compartido zero-/etc/skel y wipe seguro
+│   ├── omarchy-onboarding/regen-user.sh               # Regeneración explícita (make regen-user / regen-test-users)
 │   ├── forkhub/forkhub                                # CLI de auditoría y sincronización de forks (upstream + local)
 │   └── secrets/desbloquear-secretos.sh                # Bootstrap criptográfico con age
 ├── assets/
