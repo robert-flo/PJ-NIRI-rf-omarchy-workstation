@@ -91,6 +91,7 @@ flowchart TD
         SYSASSETS["07.4 Archivos de Sistema (assets/system)"]
         CLIS["07.5 Catálogo y Manual de Herramientas CLI"]
         DUOREPOS["07.6 Estándar Dúo Repositorios & Árbol de Decisión"]
+        SCRIPTSMAP["07_7 Mapa de Scripts del Repositorio"]
     end
 
     subgraph Capa8["08 - AI Developer Workflows"]
@@ -127,7 +128,7 @@ A continuación se presentan los módulos centrales de cada capa. Puedes acceder
 | **Capa 04** | [[04.0 - Entornos de Escritorio (MOC)\|🪟 Capa 04 — Entornos de Escritorio]] | Niri (Clavis y Nyxuri) y Hyprland (Omarchy y alexsh) |
 | **Capa 05** | [[05.0 - Suite de Desarrollo Neovim (MOC)\|💻 Capa 05 — Desarrollo con rvim y Flujo Agéntico]] | `rvim` personalizado para flujo agéntico en `/z/nvims/` + ajustes agénticos (`agy` CLI / `cursor` CLI) |
 | **Capa 06** | [[06.0 - Dotfiles y Ciclo de Vida (MOC)\|🔄 Capa 06 — Dotfiles y Ciclo de Vida]] | Gestión con `dotbare`, testbench en `sura`/`nyxuri-test` y dotfiles `gracie` |
-| **Capa 07** | [[07.0 - Referencias del Sistema (MOC)\|📚 Capa 07 — Referencias y Assets]] | Hoja de atajos, upstream matrix, video showcase y réplicas de sistema |
+| **Capa 07** | [[07.0 - Referencias del Sistema (MOC)\|📚 Capa 07 — Referencias y Assets]] | Hoja de atajos, upstream matrix, video showcase, réplicas de sistema y [[07_7_mapa_de_scripts_del_repositorio\|mapa de scripts]] |
 | **Capa 08** | [[08.0 - AI Developer Workflows (MOC)\|🤖 Capa 08 — AI Developer Workflows]] | Topología canónica de repos/worktrees, `herdr`/`tmux`, movilidad y `Daily Workflows` |
 | **Proyectos** | [[proyectos/00 - Proyectos (MOC)\|🚀 Proyectos PJ-CLAVIS]] | Proyectos multi-sesión en evolución (`forkhub` como primer proyecto) |
 
