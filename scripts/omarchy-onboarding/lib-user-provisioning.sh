@@ -108,7 +108,14 @@ up_resolve_admin_user() {
     printf '%s\n' "$cur_user"
     return 0
   fi
-  getent passwd 2>/dev/null | awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }' || true
+  local cand
+  while IFS= read -r cand; do
+    [[ -n "$cand" ]] || continue
+    if ! up_is_disposable_user "$cand"; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done < <(getent passwd 2>/dev/null | awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }' || true)
 }
 
 # Devuelve 0 si la cuenta está protegida (bloqueo incondicional), 1 si puede operarse.
@@ -161,13 +168,20 @@ up_has_active_interactive_session() {
     return 2
   fi
 
-  if printf '%s\n' "$sessions_out" | awk -v u="$user" '
-    NF >= 6 && $3 == u && $6 != "manager" && $6 != "manager-early" { found = 1; exit }
-    NF >= 3 && NF < 6 && $3 == u { found = 1; exit }
-    END { exit !found }
-  '; then
-    return 0
-  fi
+  local line sid suser sclass nf
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    read -r sid _ suser _ _ sclass _ <<< "$line"
+    [[ "$suser" == "$user" ]] || continue
+
+    nf="$(printf '%s\n' "$line" | awk '{ print NF }')"
+    if (( nf < 6 )); then
+      sclass="$(loginctl show-session "$sid" -p Class --value 2>/dev/null || true)"
+    fi
+    if [[ "$sclass" != "manager" && "$sclass" != "manager-early" ]]; then
+      return 0
+    fi
+  done <<< "$sessions_out"
 
   return 1
 }
@@ -187,10 +201,12 @@ up_ensure_empty_home() {
         shift
         ;;
       --owner)
+        [[ $# -ge 2 ]] || { _up_log_err "up_ensure_empty_home: --owner requiere un valor."; return 2; }
         owner="$2"
         shift 2
         ;;
       --group)
+        [[ $# -ge 2 ]] || { _up_log_err "up_ensure_empty_home: --group requiere un valor."; return 2; }
         group="$2"
         shift 2
         ;;
@@ -226,6 +242,7 @@ up_ensure_empty_home() {
 }
 
 # Crea una cuenta nueva con `useradd -M` y directorio personal vacío 0700 sin /etc/skel.
+# Idempotente: si la cuenta ya existe, no invoca useradd y solo crea el home si falta.
 # Uso: up_create_user_no_skel [--dry-run] [--uid <uid>] [--shell <shell>] [--groups <csv>] [--home <dir>] <user>
 up_create_user_no_skel() {
   local dry_run=false
@@ -242,18 +259,22 @@ up_create_user_no_skel() {
         shift
         ;;
       --uid)
+        [[ $# -ge 2 ]] || { _up_log_err "up_create_user_no_skel: --uid requiere un valor."; return 2; }
         uid="$2"
         shift 2
         ;;
       --shell)
+        [[ $# -ge 2 ]] || { _up_log_err "up_create_user_no_skel: --shell requiere un valor."; return 2; }
         shell="$2"
         shift 2
         ;;
       --groups)
+        [[ $# -ge 2 ]] || { _up_log_err "up_create_user_no_skel: --groups requiere un valor."; return 2; }
         groups="$2"
         shift 2
         ;;
       --home)
+        [[ $# -ge 2 ]] || { _up_log_err "up_create_user_no_skel: --home requiere un valor."; return 2; }
         home_dir="$2"
         shift 2
         ;;
@@ -281,6 +302,20 @@ up_create_user_no_skel() {
     home_dir="${UP_HOME_ROOT%/}/${user}"
   fi
 
+  if id "$user" >/dev/null 2>&1; then
+    local existing_home
+    existing_home="$(getent passwd "$user" 2>/dev/null | cut -d: -f6 || true)"
+    existing_home="${existing_home:-$home_dir}"
+    if [[ ! -d "$existing_home" ]]; then
+      if [[ "$dry_run" == true ]]; then
+        up_ensure_empty_home --dry-run --owner "$user" --group "$user" "$existing_home"
+      else
+        up_ensure_empty_home --owner "$user" --group "$user" "$existing_home"
+      fi
+    fi
+    return 0
+  fi
+
   local -a cmd=(useradd -M)
   if [[ -n "$uid" ]]; then
     cmd+=(-u "$uid")
@@ -291,10 +326,7 @@ up_create_user_no_skel() {
   if [[ -n "$groups" ]]; then
     cmd+=(-G "$groups")
   fi
-  if [[ "$home_dir" != "/home/${user}" ]]; then
-    cmd+=(-d "$home_dir")
-  fi
-  cmd+=("$user")
+  cmd+=(-d "$home_dir" "$user")
 
   if [[ "$dry_run" == true ]]; then
     printf '[DRY-RUN] %s\n' "${cmd[*]}"
@@ -398,6 +430,7 @@ up_wipe_and_recreate_home() {
         shift
         ;;
       --admin)
+        [[ $# -ge 2 ]] || { _up_log_err "up_wipe_and_recreate_home: --admin requiere un valor."; return 2; }
         explicit_admin="$2"
         shift 2
         ;;

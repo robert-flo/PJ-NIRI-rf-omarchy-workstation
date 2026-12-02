@@ -469,6 +469,30 @@ else
   fallo "--dry-run no reportó recreación prevista: ${out_dry}"
 fi
 
+echo "[11] Idempotencia de up_create_user_no_skel en cuenta existente y validación de flags sin valor"
+reset_state
+mkdir -p "${HOME_ROOT}/niri"
+printf 'keep-idempotent\n' > "${HOME_ROOT}/niri/data.txt"
+up_create_user_no_skel --groups "wheel" "niri"
+if [[ ! -s "${CALLS_LOG}" ]]; then
+  ok "cuenta existente con home: cero llamadas a useradd/install"
+else
+  fallo "cuenta existente invocó comandos innecesarios: $(cat "${CALLS_LOG}")"
+fi
+if [[ -f "${HOME_ROOT}/niri/data.txt" ]]; then
+  ok "home existente preservado intacto"
+else
+  fallo "home existente fue alterado"
+fi
+set +e
+up_create_user_no_skel --groups >/dev/null 2>&1; rc_missing_val=$?
+set -e
+if [[ $rc_missing_val -eq 2 ]]; then
+  ok "flag sin argumento rechazado limpiamente (exit 2)"
+else
+  fallo "flag sin argumento devolvió exit ${rc_missing_val}, se esperaba 2"
+fi
+
 echo ""
 if [[ $FALLOS -eq 0 ]]; then
   echo "RESULTADO: OK (todas las pruebas pasaron)"
