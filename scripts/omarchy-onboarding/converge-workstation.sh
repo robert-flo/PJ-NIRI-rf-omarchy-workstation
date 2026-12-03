@@ -697,8 +697,9 @@ fi
 
 MISSING_PKGS=()
 for pkg in "${PERSONAL_PKGS[@]}" "${OFFICIAL_PKGS[@]}"; do
-  # ravn-webapps se compila aparte con un parche local para no duplicar los
-  # iconos de Netflix que ya pertenecen a omarchy-settings (ver más abajo).
+  # ravn-webapps se resuelve aparte: se prefiere la versión corregida del repo
+  # y, si aún no está publicada, se compila un PKGBUILD vendorizado (ver más
+  # abajo).
   [[ "$pkg" == "ravn-webapps" ]] && continue
   if ! pacman -Qi "$pkg" >/dev/null 2>&1; then
     if pacman -Si "$pkg" >/dev/null 2>&1; then
@@ -720,16 +721,37 @@ else
   log_ok "[✓] ya todos los paquetes de [omarchy-personal] y el Toolchain oficial están instalados."
 fi
 
-# ravn-webapps: el paquete publicado en [omarchy-personal] incluye
-# usr/share/icons/hicolor/{48x48,256x256}/apps/netflix.png, que ya pertenece a
-# omarchy-settings. Instalarlo con --overwrite dejaría la misma ruta registrada
-# en dos paquetes y rompería las actualizaciones futuras de ambos. En su lugar
-# se compila el PKGBUILD vendorizado de scripts/omarchy-onboarding/pkgbuilds,
-# que omite esos dos iconos (omarchy-settings sigue proveyéndolos).
+# ravn-webapps: hasta 1.1.8-1 el paquete publicado en [omarchy-personal]
+# incluía usr/share/icons/hicolor/{48x48,256x256}/apps/netflix.png, rutas que
+# ya pertenecen a omarchy-settings; pacman abortaba la transacción completa con
+# "exists in filesystem". Upstream v1.1.9 dejó de empaquetar esos dos iconos
+# (el .desktop conserva Icon=netflix y el icono lo aporta omarchy-settings).
+# Por eso se prefiere el repo cuando sirve >= 1.1.9; solo si aún sirve la
+# receta rota se compila el PKGBUILD vendorizado, que además elimina los
+# iconos por defensa. --overwrite no es opción: dejaría la misma ruta
+# registrada en dos paquetes y rompería las actualizaciones futuras de ambos.
+RAVN_WEBAPPS_MIN_VERSION="1.1.9"
 RAVN_WEBAPPS_PKGBUILD_DIR="${SCRIPT_DIR}/pkgbuilds/ravn-webapps"
-if ! pacman -Qq ravn-webapps >/dev/null 2>&1 \
-   || pacman -Qlq ravn-webapps 2>/dev/null | grep -q '/netflix\.png$'; then
-  log_change "[CAMBIO] Compilando e instalando ravn-webapps sin iconos duplicados de omarchy-settings..."
+ravn_repo_ver="$(pacman -Si ravn-webapps 2>/dev/null | awk -F': *' '/^Version/{print $2; exit}' || true)"
+ravn_installed_ver="$(pacman -Q ravn-webapps 2>/dev/null | awk '{print $2}' || true)"
+
+if [[ -n "$ravn_repo_ver" ]] && (( $(vercmp "$ravn_repo_ver" "$RAVN_WEBAPPS_MIN_VERSION") >= 0 )); then
+  if [[ -z "$ravn_installed_ver" ]] || (( $(vercmp "$ravn_installed_ver" "$ravn_repo_ver") < 0 )); then
+    log_change "[CAMBIO] Instalando/actualizando ravn-webapps a ${ravn_repo_ver} desde [omarchy-personal]..."
+    CHANGES=$((CHANGES + 1))
+    run pacman -S --needed --noconfirm ravn-webapps
+  elif pacman -Qlq ravn-webapps 2>/dev/null | grep -q '/netflix\.png$'; then
+    # Versión corregida en el repo pero lo instalado aún trae los iconos (build
+    # local con el mismo pkgver): reinstalar explícitamente desde el repo.
+    log_change "[CAMBIO] Reinstalando ravn-webapps ${ravn_repo_ver} desde [omarchy-personal] sin iconos duplicados..."
+    CHANGES=$((CHANGES + 1))
+    run pacman -S --noconfirm ravn-webapps
+  else
+    log_ok "[✓] ya ravn-webapps ${ravn_installed_ver} viene de [omarchy-personal] sin colisión de iconos."
+  fi
+elif ! pacman -Qq ravn-webapps >/dev/null 2>&1 \
+     || pacman -Qlq ravn-webapps 2>/dev/null | grep -q '/netflix\.png$'; then
+  log_change "[CAMBIO] Compilando e instalando ravn-webapps sin iconos duplicados de omarchy-settings (repo aún sin ${RAVN_WEBAPPS_MIN_VERSION})..."
   CHANGES=$((CHANGES + 1))
   if [[ "$DRY_RUN" == true ]]; then
     log_change "[DRY-RUN] se compilaría ${RAVN_WEBAPPS_PKGBUILD_DIR}/PKGBUILD y se instalaría con pacman -U."
@@ -750,7 +772,7 @@ if ! pacman -Qq ravn-webapps >/dev/null 2>&1 \
     rm -rf "$tmp_ravn"
   fi
 else
-  log_ok "[✓] ya ravn-webapps está instalado sin colisión de iconos con omarchy-settings."
+  log_ok "[✓] ya ravn-webapps está instalado sin colisión de iconos con omarchy-settings (repo aún sin ${RAVN_WEBAPPS_MIN_VERSION})."
 fi
 
 # Garantizar Java 21 como runtime por defecto del sistema
