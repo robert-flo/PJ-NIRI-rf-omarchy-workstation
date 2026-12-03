@@ -1072,6 +1072,7 @@ if [[ -z "$ONLY_USER" || "$ONLY_USER" == nyxuri* ]]; then
   fi
 
   install_sys_file "/usr/local/bin/update-nyxuri-desktop.sh" "0755" "root:root"
+  install_sys_file "/usr/local/bin/noctalia" "0755" "root:root"
   install_sys_file "/etc/greetd/config.toml" "0644" "root:root"
   install_sys_file "/etc/polkit-1/rules.d/50-noctalia-greeter.rules" "0644" "root:root"
 fi

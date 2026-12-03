@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Puente de compatibilidad para la shell Nyxuri (fork basado en Quickshell).
+# El binario upstream /usr/bin/noctalia busca una instancia Noctalia propia,
+# que no es la que corre en estas sesiones. Este wrapper traduce `msg` al IPC
+# de la shell Nyxuri y delega el resto de subcomandos al binario real.
+set -uo pipefail
+
+REAL=/usr/bin/noctalia
+
+if [[ ${1:-} != msg ]]; then
+    exec "$REAL" "$@"
+fi
+shift
+cmd=${1:-}
+[[ $# -gt 0 ]] && shift
+
+shell_qml() {
+    local p
+    for p in /opt/src/nyxuri/shell /opt/src/nyxuri-upstream/shell; do
+        [[ -d $p ]] || continue
+        if [[ "$(qs -p "$p" ipc call shell isReady 2>/dev/null)" == true ]]; then
+            printf '%s' "$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+QML="$(shell_qml)" || {
+    echo "noctalia-shim: no hay shell Nyxuri corriendo" >&2
+    exit 1
+}
+ipc() { qs -p "$QML" ipc call "$@"; }
+unsupported() {
+    echo "noctalia-shim: sin equivalente IPC para '$cmd $*'" >&2
+    exit 1
+}
+
+case "$cmd" in
+    wallpaper-set) ipc wallpaper set "${1:-}" ;;
+    wallpaper-random) ipc wallpaper random ;;
+    wallpaper-get)
+        sed -n 's/^path[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' \
+            "$HOME/.local/state/nyxuri/overrides.toml" 2>/dev/null | head -n1
+        ;;
+    session)
+        [[ ${1:-} == lock ]] && ipc lock open || unsupported "$@"
+        ;;
+    theme-mode-toggle) ipc theme toggle ;;
+    theme-mode-get) ipc theme status ;;
+    config-reload | templates-apply) ipc unit reload ;;
+    settings-toggle) ipc sidebar toggle settings ;;
+    panel-toggle)
+        case "${1:-}" in
+            launcher) ipc spotlight toggle ;;
+            session) ipc power-menu toggle ;;
+            clipboard) ipc sidebar toggle settings ;;
+            *) unsupported "$@" ;;
+        esac
+        ;;
+    brightness-up) brightnessctl set 5%+ ;;
+    brightness-down) brightnessctl set 5%- ;;
+    volume-up) wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ ;;
+    volume-down) wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ;;
+    volume-mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+    mic-mute) wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle ;;
+    media)
+        case "${1:-}" in
+            play-pause) playerctl play-pause ;;
+            next) playerctl next ;;
+            previous) playerctl previous ;;
+            *) unsupported "$@" ;;
+        esac
+        ;;
+    *) unsupported "$@" ;;
+esac
