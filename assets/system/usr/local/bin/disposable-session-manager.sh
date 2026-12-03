@@ -117,7 +117,11 @@ reset_user() {
     find "$target_home" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
 
     # 4. Despliegue canónico de Dotfiles vía Chezmoi SSoT
-    if [[ -d "$CHEZMOI_SOURCE" ]]; then
+    #    nyxuri-upstream es upstream puro: no recibe rf-dotfiles (resolvería al
+    #    perfil omarchy y mezclaría nuestra personalización con la del autor).
+    if [[ "$target_user" == "nyxuri-upstream" ]]; then
+        log "Omitiendo Chezmoi para '$target_user': perfil upstream puro."
+    elif [[ -d "$CHEZMOI_SOURCE" ]]; then
         log "Aplicando Chezmoi SSoT desde $CHEZMOI_SOURCE para '$target_user'..."
         sudo -u "$target_user" -H chezmoi apply --source="$CHEZMOI_SOURCE" --force 2>/dev/null || {
             log "Advertencia: chezmoi apply retornó código distinto de cero para '$target_user'."
