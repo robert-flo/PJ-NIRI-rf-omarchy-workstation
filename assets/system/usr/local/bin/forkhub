@@ -279,8 +279,26 @@ cmd_sync_upstream() {
     shopt -u nullglob
 
     local work_root
-    work_root="$(mktemp -d "${TMPDIR:-/tmp}/forkhub-sync.XXXXXX")"
-    trap 'rm -rf "$work_root" 2>/dev/null || true' EXIT
+    # /tmp es un tmpfs pequeño en esta estación. Los clones de sincronización
+    # pueden pesar GB, así que se prefiere /zt/.tmp (disco real) cuando existe.
+    local tmp_root="" candidate
+    for candidate in "${FORKHUB_TMPDIR:-}" /zt/.tmp "${TMPDIR:-}" /var/tmp /tmp; do
+        [[ -n "$candidate" ]] || continue
+        if mkdir -p "$candidate" 2>/dev/null && [[ -w "$candidate" ]]; then
+            tmp_root="$candidate"
+            break
+        fi
+    done
+    if [[ -z "$tmp_root" ]]; then
+        log "ERROR: no hay un directorio temporal escribible para sincronizar."
+        return 1
+    fi
+    work_root="$(mktemp -d "${tmp_root%/}/forkhub-sync.XXXXXX")"
+    # El trap se ejecuta al salir del script, cuando `work_root` (local de esta
+    # función) ya no existe. Hay que fijar la ruta ahora; si no, cada
+    # sincronización deja el clon completo en /tmp y puede llenar el tmpfs.
+    # shellcheck disable=SC2064 # la expansión en el momento de crear el trap es intencional
+    trap "rm -rf $(printf '%q' "$work_root") 2>/dev/null || true" EXIT
 
     local synced=0
     local skipped=0
