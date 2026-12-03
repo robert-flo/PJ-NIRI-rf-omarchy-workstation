@@ -246,9 +246,9 @@ fi
 echo "[2] Creación con --uid explícito (amnésicos guest/sandbox) también usa useradd -M"
 reset_state
 rm -rf "${HOME_ROOT}/guest"
-up_create_user_no_skel --uid 1007 --shell /bin/bash --groups "render,video" "guest"
-if grep -q '^useradd -M -u 1007 -s /bin/bash -G render,video ' "${CALLS_LOG}"; then
-  ok "usó useradd -M -u 1007"
+up_create_user_no_skel --uid 1500 --shell /bin/bash --groups "render,video" "guest"
+if grep -q '^useradd -M -u 1500 -s /bin/bash -G render,video ' "${CALLS_LOG}"; then
+  ok "usó useradd -M -u 1500"
 else
   fallo "args inesperados: $(cat "${CALLS_LOG}")"
 fi

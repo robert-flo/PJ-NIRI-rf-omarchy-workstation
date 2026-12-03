@@ -147,8 +147,8 @@ flowchart LR
 
     subgraph SYS["systemd, udev y PAM (assets/system/)"]
         PAM["PAM /etc/pam.d/system-login\n(pam_exec.so open/close_session)"]
-        U1007["user@1007.service.d/cleanup.conf\n(ExecStopPost)"]
-        U1008["user@1008.service.d/rollback.conf\n(ExecStopPost)"]
+        U1500["user@1500.service.d/cleanup.conf\n(ExecStopPost)"]
+        U1501["user@1501.service.d/rollback.conf\n(ExecStopPost)"]
         S_BOOT["sandbox-btrfs-boot-reset.service"]
         S_FORK["forkhub.timer -> forkhub.service"]
         S_SHUB["synchub@.timer -> synchub@.service"]
@@ -193,8 +193,8 @@ flowchart LR
 
     PAM --> GUEST
     PAM --> SAND
-    U1007 --> GUEST
-    U1008 --> SAND
+    U1500 --> GUEST
+    U1501 --> SAND
     S_BOOT --> SAND
     S_FORK --> FK
     S_SHUB --> SHUB
@@ -587,13 +587,13 @@ Al revisar el código línea por línea saltan a la vista estos solapamientos ac
 
 #### `scripts/guest-sandbox/guest-session-manager.sh` (~124 líneas)
 - **Qué hace:** Administra el home amnésico en RAM de `guest` (`/home/guest`). Al abrir sesión monta un `tmpfs` de `8G` con `mode=700,nosuid,nodev` y copia la plantilla `/etc/amnesic-skel`; al cerrar sesión (cuando no quedan otras sesiones activas en `loginctl`) mata procesos de `guest`, desmonta el `tmpfs` (borrando todo de RAM) y limpia el punto de montaje.
-- **Quién lo invoca:** PAM `/etc/pam.d/system-login` (`pam_exec.so seteuid`), drop-in `user@1007.service.d/cleanup.conf` (`ExecStopPost` con `stop`) o manual con `sudo`.
+- **Quién lo invoca:** PAM `/etc/pam.d/system-login` (`pam_exec.so seteuid`), drop-in `user@1500.service.d/cleanup.conf` (`ExecStopPost` con `stop`) o manual con `sudo`.
 - **A quién llama:** `mount`, `umount`, `pkill`, `loginctl`.
 - **Subcomandos / env vars:** En modo CLI acepta `start` / `mount`, `stop` / `umount`, `reset`, `status`. En modo PAM actúa según `PAM_USER` (solo `guest`) y `PAM_TYPE` (`open_session` / `close_session`). Log en `/var/log/guest-session.log`.
 
 #### `scripts/sandbox-btrfs/sandbox-btrfs-manager.sh` (~106 líneas)
 - **Qué hace:** Administra el home desechable de `sandbox` (`/home/sandbox`) sobre Btrfs CoW. En cada rollback mata procesos residuales de `sandbox`, borra el subvolumen `/home/sandbox` y crea un snapshot instantáneo limpio desde `/home/.sandbox-golden` (`chmod 700`).
-- **Quién lo invoca:** `make sandbox-status`, `make sandbox-reset` (`make/sandbox.mk`), `sandbox-btrfs-boot-reset.service` (al arrancar el sistema), PAM `/etc/pam.d/system-login` (`open_session` y `close_session`), drop-in `user@1008.service.d/rollback.conf` (`ExecStopPost` con `reset`) o manual con `sudo`.
+- **Quién lo invoca:** `make sandbox-status`, `make sandbox-reset` (`make/sandbox.mk`), `sandbox-btrfs-boot-reset.service` (al arrancar el sistema), PAM `/etc/pam.d/system-login` (`open_session` y `close_session`), drop-in `user@1501.service.d/rollback.conf` (`ExecStopPost` con `reset`) o manual con `sudo`.
 - **A quién llama:** `btrfs`, `pkill`.
 - **Subcomandos / env vars:** En modo CLI acepta `reset` / `rollback` / `start` / `stop` y `status`. En modo PAM actúa según `PAM_USER` (solo `sandbox`) y `PAM_TYPE` (`open_session` / `close_session`). Log en `/var/log/sandbox-btrfs.log`.
 

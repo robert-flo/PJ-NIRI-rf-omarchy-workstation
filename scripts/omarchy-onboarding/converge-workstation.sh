@@ -375,8 +375,14 @@ for wu in "${WORKSTATION_USERS[@]}"; do
 done
 log_ok "[✓] ya los perfiles multi-usuario (${WORKSTATION_USERS[*]}) están aprovisionados."
 
-# 1.4 Usuarios Amnésicos (guest UID 1007 y sandbox UID 1008) y Plantilla /etc/amnesic-skel
+# 1.4 Usuarios Amnésicos (guest UID 1500 y sandbox UID 1501) y Plantilla /etc/amnesic-skel
 if [[ -z "$ONLY_USER" || "$ONLY_USER" == "guest" || "$ONLY_USER" == "sandbox" ]]; then
+# UIDs reservados para las cuentas amnésicas, fuera del rango secuencial
+# (1000+) que useradd asigna a las cuentas persistentes: con 1007/1008 los
+# slices y drop-ins de logout terminaban aplicándose a otros perfiles.
+GUEST_UID=1500
+SANDBOX_UID=1501
+
 install_sys_file "/etc/pam.d/su" "0644" "root:root"
 install_sys_file "/etc/pam.d/system-login" "0644" "root:root"
 install_sys_file "/etc/ufw/before.rules" "0640" "root:root"
@@ -392,10 +398,41 @@ done < <(find "$SYS_ASSETS/etc/amnesic-skel" \( -type f -o -type l \) -print0 2>
 install_sys_file "/etc/guest-skel"
 install_sys_file "/etc/sandbox-skel"
 install_sys_file "/etc/polkit-1/rules.d/00-guest-block.rules" "0644" "root:root"
-install_sys_file "/etc/systemd/system/user-1007.slice" "0644" "root:root"
-install_sys_file "/etc/systemd/system/user-1008.slice" "0644" "root:root"
-install_sys_file "/etc/systemd/system/user@1007.service.d/cleanup.conf" "0644" "root:root"
-install_sys_file "/etc/systemd/system/user@1008.service.d/rollback.conf" "0644" "root:root"
+
+# Retirar las unidades heredadas de los UID 1007/1008: si permanecen, systemd
+# aplica sus límites y hooks de logout a cualquier cuenta que hoy use esos UID.
+for legacy_uid in 1007 1008; do
+  if [[ -e "/etc/systemd/system/user-${legacy_uid}.slice" || -d "/etc/systemd/system/user@${legacy_uid}.service.d" ]]; then
+    log_change "[CAMBIO] Retirando unidades heredadas del UID ${legacy_uid} (guest/sandbox)..."
+    CHANGES=$((CHANGES + 1))
+    run rm -f "/etc/systemd/system/user-${legacy_uid}.slice"
+    run rm -rf "/etc/systemd/system/user@${legacy_uid}.service.d"
+  fi
+done
+
+# Migrar cuentas amnésicas existentes que hayan quedado con un UID histórico.
+for ann_pair in "guest:${GUEST_UID}" "sandbox:${SANDBOX_UID}"; do
+  ann_user="${ann_pair%%:*}"
+  ann_uid="${ann_pair##*:}"
+  if id "$ann_user" >/dev/null 2>&1; then
+    cur_uid="$(id -u "$ann_user")"
+    if [[ "$cur_uid" != "$ann_uid" ]]; then
+      log_change "[CAMBIO] Migrando cuenta amnésica '${ann_user}' del UID ${cur_uid} al ${ann_uid}..."
+      CHANGES=$((CHANGES + 1))
+      ann_home="$(getent passwd "$ann_user" | cut -d: -f6)"
+      run systemctl stop "user@${cur_uid}.service" 2>/dev/null || true
+      run usermod -u "$ann_uid" "$ann_user"
+      if [[ -n "$ann_home" && -d "$ann_home" ]]; then
+        run chown -R "${ann_user}:${ann_user}" "$ann_home" || true
+      fi
+    fi
+  fi
+done
+
+install_sys_file "/etc/systemd/system/user-${GUEST_UID}.slice" "0644" "root:root"
+install_sys_file "/etc/systemd/system/user-${SANDBOX_UID}.slice" "0644" "root:root"
+install_sys_file "/etc/systemd/system/user@${GUEST_UID}.service.d/cleanup.conf" "0644" "root:root"
+install_sys_file "/etc/systemd/system/user@${SANDBOX_UID}.service.d/rollback.conf" "0644" "root:root"
 install_sys_file "/etc/systemd/system/sandbox-btrfs-boot-reset.service" "0644" "root:root"
 install_sys_file "/usr/local/bin/guest-session-manager.sh" "0755" "root:root"
 install_sys_file "/usr/local/bin/sandbox-btrfs-manager.sh" "0755" "root:root"
@@ -404,21 +441,21 @@ install_sys_file "/usr/local/bin/disposable-session-manager"
 install_sys_file "/usr/local/bin/power-menu.sh" "0755" "root:root"
 
 if ! id guest >/dev/null 2>&1; then
-  log_change "[CAMBIO] Creando usuario amnésico 'guest' (UID 1007) sin /etc/skel (home vacío 0700)..."
+  log_change "[CAMBIO] Creando usuario amnésico 'guest' (UID ${GUEST_UID}) sin /etc/skel (home vacío 0700)..."
   CHANGES=$((CHANGES + 1))
   if [[ "$DRY_RUN" == true ]]; then
-    up_create_user_no_skel --dry-run --uid 1007 --shell /bin/bash --groups "render,video,audio,input,storage,users" guest || true
+    up_create_user_no_skel --dry-run --uid "$GUEST_UID" --shell /bin/bash --groups "render,video,audio,input,storage,users" guest || true
   else
-    up_create_user_no_skel --uid 1007 --shell /bin/bash --groups "render,video,audio,input,storage,users" guest || true
+    up_create_user_no_skel --uid "$GUEST_UID" --shell /bin/bash --groups "render,video,audio,input,storage,users" guest || true
   fi
 fi
 if ! id sandbox >/dev/null 2>&1; then
-  log_change "[CAMBIO] Creando usuario amnésico 'sandbox' (UID 1008) sin /etc/skel (home vacío 0700)..."
+  log_change "[CAMBIO] Creando usuario amnésico 'sandbox' (UID ${SANDBOX_UID}) sin /etc/skel (home vacío 0700)..."
   CHANGES=$((CHANGES + 1))
   if [[ "$DRY_RUN" == true ]]; then
-    up_create_user_no_skel --dry-run --uid 1008 --shell /bin/bash --groups "render,video,audio,input,users" sandbox || true
+    up_create_user_no_skel --dry-run --uid "$SANDBOX_UID" --shell /bin/bash --groups "render,video,audio,input,users" sandbox || true
   else
-    up_create_user_no_skel --uid 1008 --shell /bin/bash --groups "render,video,audio,input,users" sandbox || true
+    up_create_user_no_skel --uid "$SANDBOX_UID" --shell /bin/bash --groups "render,video,audio,input,users" sandbox || true
   fi
 fi
 
