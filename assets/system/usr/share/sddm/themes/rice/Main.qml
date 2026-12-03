@@ -40,7 +40,9 @@ Rectangle {
         "niri-classic": "Niri",
         "niri-test": "Niri",
         "niri-upstream": "Niri",
-        "sura": "Niri"
+        "sura": "Niri",
+        "nyxuri": "Niri",
+        "nyxuri-test": "Niri"
     })
     function syncSessionToUser() {
         const pref = preferredSessions[userName];

@@ -171,6 +171,27 @@ reset_user() {
                 sudo -u "$target_user" -H python3 -c "import sys; sys.path.insert(0, '/opt/src/nyxuri'); from nyxuri.deploy.templates import _phase_render_templates; _phase_render_templates()" >/dev/null 2>&1 || true
             fi
 
+            # El home amnésico se vacía en cada login: sin sembrar un estado
+            # mínimo la shell arranca sin fondo y sin el include de tema de Niri.
+            if [[ -d /z/wallpaper-collection ]]; then
+                local default_wp
+                default_wp="$(find /z/wallpaper-collection -maxdepth 1 -type f \
+                    \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.webp' \) | sort | head -n1)"
+                if [[ -n "$default_wp" ]]; then
+                    install -d -o "$target_user" -g "$target_user" -m 755 "$target_home/.config/nyxuri"
+                    cat >"$target_home/.config/nyxuri/config.toml" <<EOF
+configVersion = 7
+
+[wallpaper]
+path = "$default_wp"
+EOF
+                    chown "$target_user:$target_user" "$target_home/.config/nyxuri/config.toml"
+                fi
+            fi
+            if [[ -f "$target_home/.config/niri/colors.kdl" && ! -e "$target_home/.config/niri/noctalia.kdl" ]]; then
+                ln -sfn colors.kdl "$target_home/.config/niri/noctalia.kdl"
+            fi
+
             if [[ -f "$target_home/.config/niri/config.kdl" ]]; then
                 sudo -u "$target_user" niri validate -c "$target_home/.config/niri/config.kdl" >/dev/null 2>&1 || true
             fi
