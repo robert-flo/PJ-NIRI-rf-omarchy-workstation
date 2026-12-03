@@ -775,6 +775,17 @@ else
   log_ok "[✓] ya ravn-webapps está instalado sin colisión de iconos con omarchy-settings (repo aún sin ${RAVN_WEBAPPS_MIN_VERSION})."
 fi
 
+# SDDM es obligatorio en esta estación (tema Rice), también en omarchy 4.6
+# donde upstream pasó a greetd y el paquete omarchy ya no arrastra sddm como
+# dependencia. Se instala explícitamente antes de habilitar el DM.
+if ! pacman -Qq sddm >/dev/null 2>&1; then
+  log_change "[CAMBIO] Instalando sddm (Display Manager obligatorio de la estación)..."
+  CHANGES=$((CHANGES + 1))
+  run pacman -S --needed --noconfirm sddm
+else
+  log_ok "[✓] ya sddm está instalado."
+fi
+
 # Garantizar Java 21 como runtime por defecto del sistema
 if command -v archlinux-java >/dev/null 2>&1; then
   cur_java="$(archlinux-java get 2>/dev/null || echo "")"
@@ -1027,32 +1038,18 @@ fi
 # Asegurar enlaces de fuentes MapleMono para SDDM Rice (tras instalación de tipografías en Capa 03)
 sync_sddm_rice_fonts
 
-# Configurar el Display Manager por defecto.
-# omarchy 4.5 usa SDDM (tema Rice); omarchy 4.6 pasó a greetd y puede no
-# tener sddm instalado. Habilitar una unidad inexistente falla y, si antes se
-# deshabilitó greetd, el sistema queda sin DM al reiniciar. Se elige según lo
-# que esté realmente instalado.
-if [[ -f /usr/lib/systemd/system/sddm.service || -f /etc/systemd/system/sddm.service ]]; then
-  if ! systemctl is-enabled sddm.service >/dev/null 2>&1 || systemctl is-enabled greetd.service >/dev/null 2>&1; then
-    log_change "[CAMBIO] Habilitando SDDM (tema Rice) como Display Manager por defecto..."
-    CHANGES=$((CHANGES + 1))
-    if [[ -f /usr/lib/systemd/system/greetd.service || -f /etc/systemd/system/greetd.service ]]; then
-      run systemctl disable greetd.service || true
-    fi
-    run systemctl enable --force sddm.service || true
-  else
-    log_ok "[✓] ya SDDM (tema Rice) está habilitado como Display Manager por defecto."
+# SDDM (tema Rice) es el Display Manager obligatorio de la estación, también
+# en omarchy 4.6 donde upstream pasó a greetd: greetd queda instalado (es
+# dependencia de omarchy) pero deshabilitado, y display-manager apunta a sddm.
+if ! systemctl is-enabled sddm.service >/dev/null 2>&1 || systemctl is-enabled greetd.service >/dev/null 2>&1; then
+  log_change "[CAMBIO] Habilitando SDDM (tema Rice) como Display Manager por defecto..."
+  CHANGES=$((CHANGES + 1))
+  if [[ -f /usr/lib/systemd/system/greetd.service || -f /etc/systemd/system/greetd.service ]]; then
+    run systemctl disable greetd.service || true
   fi
-elif [[ -f /usr/lib/systemd/system/greetd.service || -f /etc/systemd/system/greetd.service ]]; then
-  if ! systemctl is-enabled greetd.service >/dev/null 2>&1; then
-    log_change "[CAMBIO] Habilitando greetd (Display Manager de omarchy 4.6)..."
-    CHANGES=$((CHANGES + 1))
-    run systemctl enable --force greetd.service || true
-  else
-    log_ok "[✓] ya greetd está habilitado como Display Manager por defecto."
-  fi
+  run systemctl enable --force sddm.service
 else
-  log_ok "[✓] no se detecta sddm ni greetd instalados; se conserva el Display Manager actual."
+  log_ok "[✓] ya SDDM (tema Rice) está habilitado como Display Manager por defecto."
 fi
 
 # 4.6 Despliegue Unificado de Dotfiles vía Chezmoi (Single Source of Truth, con todos los hooks run_*)

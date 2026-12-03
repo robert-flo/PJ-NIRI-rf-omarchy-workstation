@@ -866,11 +866,16 @@ if [[ "$DRY_RUN" == false ]]; then
     log_ok "[✓] ya niri-update.timer está habilitado."
   fi
 
+  if ! pacman -Qq sddm >/dev/null 2>&1; then
+    log_change "[CAMBIO] Instalando sddm (Display Manager obligatorio)..."
+    CHANGES=$((CHANGES + 1))
+    pacman -S --needed --noconfirm sddm
+  fi
   if ! systemctl is-enabled --quiet sddm.service 2>/dev/null; then
     log_change "[CAMBIO] Habilitando sddm.service..."
     CHANGES=$((CHANGES + 1))
     systemctl disable greetd.service 2>/dev/null || true
-    systemctl enable --force sddm.service || true
+    systemctl enable --force sddm.service
   fi
 fi
 
