@@ -5,7 +5,7 @@
 # Despliega y reconcilia de forma 100% idempotente todas las capas de la
 # estación de trabajo (PJ-NIRI-rf-omarchy-workstation):
 #   - Capa 01: Sudoers infalible, Fix Intel i915 (SAGV), /etc/skel, Usuarios
-#              (niri, niri-test, nyxuri, nyxuri-test, nyxuri-legacy, omarchy-test,
+#              (niri, niri-test, nyxuri, nyxuri-upstream, omarchy-test,
 #               guest, sandbox), SDDM tema Rice (fondo fijo, sin autologin).
 #   - Capa 02: Almacenamiento compartido (/z, /zt, /z-drive), Wallpapers,
 #              watchers de permisos y suite declarativa synchub + rclone.
@@ -257,7 +257,7 @@ if [[ -n "$ONLY_USER" ]]; then
   WORKSTATION_USERS=("$ONLY_USER")
   PASSWD_CHECK_USERS=("$ONLY_USER")
 else
-  WORKSTATION_USERS=("niri" "niri-classic" "niri-upstream" "niri-test" "nyxuri" "nyxuri-test" "nyxuri-legacy" "omarchy-test" "hyde" "alexsh")
+  WORKSTATION_USERS=("niri" "niri-classic" "niri-upstream" "niri-test" "nyxuri" "nyxuri-upstream" "omarchy-test" "hyde" "alexsh")
   PASSWD_CHECK_USERS=("${WORKSTATION_USERS[@]}" guest sandbox)
 fi
 REQ_GROUPS="wheel,audio,input,video,kvm,storage,render,adbusers"
@@ -1044,15 +1044,20 @@ if [[ "$SKIP_BUILDS" == false ]]; then
   fi
 fi
 
-# 4.5 Nyxuri Engine (Edge + Stable) y scripts de actualización
+# 4.5 Nyxuri Engine (fork personal + upstream puro) y scripts de actualización
 if [[ -z "$ONLY_USER" || "$ONLY_USER" == nyxuri* ]]; then
   clone_or_update_fork "nyxuri" "https://github.com/robert-flo/PJ-NIRI-fo-nyxuri.git" "personal" "https://github.com/ech678/Nyxuri.git" || true
-  if [[ ! -d "$BUILD_DIR/nyxuri-stable/.git" ]]; then
-    log_change "[CAMBIO] Clonando nyxuri-stable (v3.1.0) en $BUILD_DIR/nyxuri-stable..."
+  if [[ ! -d "$BUILD_DIR/nyxuri-upstream/.git" ]]; then
+    log_change "[CAMBIO] Clonando Nyxuri upstream (main) en $BUILD_DIR/nyxuri-upstream..."
     CHANGES=$((CHANGES + 1))
     if [[ "$DRY_RUN" == false ]]; then
-      sudo -u "$INVOKING_USER" git clone --branch v3.1.0 --depth 1 https://github.com/ech678/Nyxuri.git "$BUILD_DIR/nyxuri-stable" || true
+      sudo -u "$INVOKING_USER" git clone https://github.com/ech678/Nyxuri.git "$BUILD_DIR/nyxuri-upstream" || true
     fi
+  else
+    if [[ "$DRY_RUN" == false ]]; then
+      sudo -u "$INVOKING_USER" git -C "$BUILD_DIR/nyxuri-upstream" pull --ff-only origin main >/dev/null 2>&1 || true
+    fi
+    log_ok "[✓] ya Nyxuri upstream está clonado en $BUILD_DIR/nyxuri-upstream."
   fi
 
   if [[ -d "$BUILD_DIR/nyxuri" && "$DRY_RUN" == false ]]; then
@@ -1060,6 +1065,10 @@ if [[ -z "$ONLY_USER" || "$ONLY_USER" == nyxuri* ]]; then
     ln -sfn "$BUILD_DIR/nyxuri/nyxuri/launcher.sh" /usr/local/bin/nyxuri
     ln -sfn "$BUILD_DIR/nyxuri/shell/nyxuri-shell" /usr/local/bin/nyxuri-shell
     ln -sfn "$BUILD_DIR/nyxuri" /z/nyxuri
+  fi
+  if [[ -d "$BUILD_DIR/nyxuri-upstream" && "$DRY_RUN" == false ]]; then
+    chmod +x "$BUILD_DIR/nyxuri-upstream/nyxuri/launcher.sh" "$BUILD_DIR/nyxuri-upstream/shell/nyxuri-shell" 2>/dev/null || true
+    ln -sfn "$BUILD_DIR/nyxuri-upstream" /z/nyxuri-upstream
   fi
 
   install_sys_file "/usr/local/bin/update-nyxuri-desktop.sh" "0755" "root:root"
@@ -1109,7 +1118,7 @@ if [[ -n "$ONLY_USER" ]]; then
     DOTFILES_USERS+=("$ONLY_USER")
   fi
 else
-  DOTFILES_USERS=("$INVOKING_USER" niri niri-classic niri-upstream niri-test omarchy-test nyxuri nyxuri-test nyxuri-legacy)
+  DOTFILES_USERS=("$INVOKING_USER" niri niri-classic)
 fi
 for du in "${DOTFILES_USERS[@]}"; do
   if id "$du" >/dev/null 2>&1; then
@@ -1298,7 +1307,7 @@ EOF
   fi
 done
 
-for nyx_u in nyxuri nyxuri-test; do
+for nyx_u in nyxuri; do
   should_manage_user "$nyx_u" || continue
   if id "$nyx_u" >/dev/null 2>&1; then
     u_home="$(getent passwd "$nyx_u" | cut -d: -f6)"
@@ -1365,45 +1374,6 @@ for nyx_u in nyxuri nyxuri-test; do
     fi
   fi
 done
-
-if should_manage_user "nyxuri-legacy" && id nyxuri-legacy >/dev/null 2>&1; then
-  leg_home="$(getent passwd nyxuri-legacy | cut -d: -f6)"
-  if [[ ! -f "$leg_home/.config/niri/config.kdl" && -d "$BUILD_DIR/nyxuri-stable" ]]; then
-    log_change "[CAMBIO] Inicializando Nyxuri v3.1.0 Stable en 'nyxuri-legacy'..."
-    CHANGES=$((CHANGES + 1))
-    if [[ "$DRY_RUN" == false ]]; then
-      sudo -u nyxuri-legacy env HOME="$leg_home" python3 -c "
-import sys
-sys.path.insert(0, '$BUILD_DIR/nyxuri-stable')
-sys.argv = ['nyxuri', 'install', 'config']
-from nyxuri.cli import main
-main()
-" </dev/null || true
-    fi
-  else
-    log_ok "[✓] ya el usuario 'nyxuri-legacy' cuenta con su configuración estable."
-  fi
-
-  # Garantizar enlaces de efectos y wallpapers en nyxuri-legacy
-  if [[ -f "$leg_home/.config/niri/effects_normal.kdl" && ! -e "$leg_home/.config/niri/effects.kdl" ]]; then
-    run ln -sfn "$leg_home/.config/niri/effects_normal.kdl" "$leg_home/.config/niri/effects.kdl"
-    run chown -h "nyxuri-legacy:nyxuri-legacy" "$leg_home/.config/niri/effects.kdl"
-  fi
-  if [[ -d "$leg_home/.config/noctalia" && ! -e "$leg_home/.config/noctalia/wallpapers" ]]; then
-    run ln -sfn /z/wallpaper-collection "$leg_home/.config/noctalia/wallpapers"
-    run chown -h "nyxuri-legacy:nyxuri-legacy" "$leg_home/.config/noctalia/wallpapers"
-  fi
-  if [[ -d "$leg_home/Pictures/Wallpapers" ]]; then
-    if [[ ! -e "$leg_home/Pictures/Wallpapers/collection" ]]; then
-      run ln -sfn /z/wallpaper-collection "$leg_home/Pictures/Wallpapers/collection"
-      run chown -h "nyxuri-legacy:nyxuri-legacy" "$leg_home/Pictures/Wallpapers/collection"
-    fi
-    if [[ ! -e "$leg_home/Pictures/Wallpapers/video" ]]; then
-      run ln -sfn /z/wallpaper-collection/video "$leg_home/Pictures/Wallpapers/video"
-      run chown -h "nyxuri-legacy:nyxuri-legacy" "$leg_home/Pictures/Wallpapers/video"
-    fi
-  fi
-fi
 
 # 4.7 Perfil aislado 'alexsh' (robert-flo/quickshell-dots rama personal sobre Hyprland)
 # Delegado a install-alexsh.sh (SSoT compartido con `make install-alexsh`)

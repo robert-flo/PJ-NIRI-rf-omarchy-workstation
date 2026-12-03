@@ -38,8 +38,7 @@ niri:x:1002:1002:Niri:${HOME_ROOT}/niri:/bin/bash
 niri-test:x:1003:1003:Niri Test:${HOME_ROOT}/niri-test:/bin/bash
 niri-upstream:x:1004:1004:Niri Upstream:${HOME_ROOT}/niri-upstream:/bin/bash
 nyxuri:x:1005:1005:Nyxuri:${HOME_ROOT}/nyxuri:/bin/bash
-nyxuri-test:x:1006:1006:Nyxuri Test:${HOME_ROOT}/nyxuri-test:/bin/bash
-nyxuri-legacy:x:1009:1009:Nyxuri Legacy:${HOME_ROOT}/nyxuri-legacy:/bin/bash
+nyxuri-upstream:x:1006:1006:Nyxuri Test:${HOME_ROOT}/nyxuri-upstream:/bin/bash
 alexsh:x:1010:1010:Alexsh:${HOME_ROOT}/alexsh:/bin/bash
 omarchy-test:x:1011:1011:Omarchy Test:${HOME_ROOT}/omarchy-test:/bin/bash
 EOF
@@ -502,7 +501,7 @@ fi
 CONVERGE_SCRIPT="${REPO}/scripts/omarchy-onboarding/converge-workstation.sh"
 ALEXSH_SCRIPT="${REPO}/scripts/omarchy-onboarding/install-alexsh.sh"
 
-echo "[12] Convergencia unificada sin useradd -m + helper compartido + nyxuri-legacy en Chezmoi"
+echo "[12] Convergencia unificada sin useradd -m + helper compartido + Chezmoi solo en persistentes"
 if grep -qE '^[[:space:]]*(run[[:space:]]+)?useradd[[:space:]].*[[:space:]]-m([[:space:]]|$)' "${CONVERGE_SCRIPT}"; then
   fallo "converge-workstation.sh aún invoca useradd -m"
 else
@@ -523,10 +522,15 @@ if grep -qE 'wu.*==.*"alexsh"' "${CONVERGE_SCRIPT}"; then
 else
   ok "converge-workstation.sh eliminó la bifurcación especial de alexsh"
 fi
-if grep -E '^[[:space:]]*DOTFILES_USERS=' "${CONVERGE_SCRIPT}" | grep -qw 'nyxuri-legacy'; then
-  ok "DOTFILES_USERS incluye nyxuri-legacy para chezmoi apply"
+if grep -E '^[[:space:]]*DOTFILES_USERS=' "${CONVERGE_SCRIPT}" | grep -qw 'nyxuri-upstream'; then
+  fallo "DOTFILES_USERS incluye el desechable nyxuri-upstream"
 else
-  fallo "DOTFILES_USERS no incluye nyxuri-legacy"
+  ok "DOTFILES_USERS excluye los perfiles desechables"
+fi
+if grep -E '^[[:space:]]*DOTFILES_USERS=' "${CONVERGE_SCRIPT}" | grep -qw 'niri-classic'; then
+  ok "DOTFILES_USERS incluye niri-classic (persistente)"
+else
+  fallo "DOTFILES_USERS no incluye niri-classic"
 fi
 
 CLAVIS_SCRIPT="${REPO}/scripts/omarchy-onboarding/install-clavis.sh"
@@ -801,25 +805,25 @@ fi
 
 echo "[21] regen-user.sh --test-users: aborto atómico si alguno tiene sesión activa, lote completo y convergencia única"
 reset_regen_state
-for du in niri-test niri-upstream nyxuri nyxuri-test nyxuri-legacy omarchy-test; do
+for du in niri-test niri-upstream nyxuri nyxuri-upstream omarchy-test; do
   mkdir -p "${HOME_ROOT}/${du}"
   printf 'dirty\n' > "${HOME_ROOT}/${du}/stale.txt"
 done
-# Sesión interactiva activa en nyxuri-legacy debe abortar TODO el lote antes de tocar ningún home
+# Sesión interactiva activa en nyxuri-upstream debe abortar TODO el lote antes de tocar ningún home
 cat > "${SESSIONS_DB}" <<'EOF'
 3 1003 niri-test - 812 manager - no -
-21 1009 nyxuri-legacy seat0 3200 user tty5 no -
+21 1009 nyxuri-upstream seat0 3200 user tty5 no -
 EOF
 set +e
 bash "${REGEN_SCRIPT}" --test-users >/dev/null 2>&1; rc_batch_active=$?
 set -e
 if [[ $rc_batch_active -ne 0 ]]; then
-  ok "--test-users abortó cuando nyxuri-legacy tuvo sesión activa (exit ${rc_batch_active})"
+  ok "--test-users abortó cuando nyxuri-upstream tuvo sesión activa (exit ${rc_batch_active})"
 else
   fallo "--test-users no abortó ante sesión activa"
 fi
 all_intact=true
-for du in niri-test niri-upstream nyxuri nyxuri-test nyxuri-legacy omarchy-test; do
+for du in niri-test niri-upstream nyxuri nyxuri-upstream omarchy-test; do
   [[ -f "${HOME_ROOT}/${du}/stale.txt" ]] || all_intact=false
 done
 if [[ "$all_intact" == true && ! -s "${REPROV_LOG}" ]]; then
@@ -833,11 +837,11 @@ reset_regen_state
 cat > "${SESSIONS_DB}" <<'EOF'
 3 1003 niri-test - 812 manager - no -
 4 1005 nyxuri - 813 manager - no -
-5 1009 nyxuri-legacy - 814 manager - no -
+5 1009 nyxuri-upstream - 814 manager - no -
 EOF
 bash "${REGEN_SCRIPT}" --test-users </dev/null >/dev/null
 all_clean=true
-for du in niri-test niri-upstream nyxuri nyxuri-test nyxuri-legacy omarchy-test; do
+for du in niri-test niri-upstream nyxuri nyxuri-upstream omarchy-test; do
   if [[ ! -d "${HOME_ROOT}/${du}" || -n "$(ls -A "${HOME_ROOT}/${du}")" || "$(stat -c '%a' "${HOME_ROOT}/${du}")" != "700" ]]; then
     all_clean=false
   fi

@@ -7,7 +7,7 @@ Esta suite implementa el arnés de pruebas automatizado y reproducible para el e
 ## 🛡️ Principios Innegociables de Seguridad
 
 1. **Restricción Estricta a Usuarios `*-test`:**
-   - La suite valida de forma estricta que el usuario objetivo termine en `-test` (ej. `niri-test`, `omarchy-test`, `nyxuri-test`).
+   - La suite valida de forma estricta que el usuario objetivo termine en `-test` (ej. `niri-test`, `omarchy-test`, `nyxuri-upstream`).
    - Cualquier intento de operar sobre cuentas de producción (`omarchy`, `niri`, `nyxuri`, `root`, etc.) o nombres genéricos es abortado de inmediato con código de error fatal.
 2. **Aislamiento Btrfs sin Formateos:**
    - El home del usuario opera sobre su propio subvolumen Btrfs independiente dentro de `@home` (`/home/<usuario>`).

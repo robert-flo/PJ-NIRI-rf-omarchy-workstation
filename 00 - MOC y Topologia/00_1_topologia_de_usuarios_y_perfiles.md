@@ -36,20 +36,20 @@ Esta máquina trabaja con varias cuentas y perfiles separados a propósito: así
 > [!TIP]
 > **Sobre `<admin>` y los usuarios de prueba:**
 > - **`<admin>` no tiene nombre fijo:** en cada PC es simplemente el usuario administrador principal con el que instalaste el sistema, sin hardcodear un nombre único.
-> - **Sin cuentas de prueba fijas:** `niri-test` (antes `sura`), `nyxuri-test` y `omarchy-test` ya no viven permanentemente en la máquina para no desperdiciar disco. Cuando necesitás probar algo limpio, las creás al vuelo y las borrás al terminar (mirá la guía paso a paso abajo).
+> - **Sin cuentas de prueba fijas:** `niri-test` (antes `sura`), `nyxuri-upstream` y `omarchy-test` ya no viven permanentemente en la máquina para no desperdiciar disco. Cuando necesitás probar algo limpio, las creás al vuelo y las borrás al terminar (mirá la guía paso a paso abajo).
 
 ---
 
 ## 🧪 Usuarios de Prueba Bajo Demanda (Creación y Limpieza)
 
-Antes manteníamos cuentas de testbench fijas (`niri-test`, `nyxuri-test`, `omarchy-test`), pero tener múltiples `$HOME`, cachés y plugins duplicados todo el tiempo solo come espacio en el SSD cuando ni siquiera estás probando nada. Ahora el trato es sencillo: **creás el usuario justo cuando toca validar, probás al cien y lo destruís al terminar**. Para detalles adicionales de provisión y listas de verificación podés apoyarte en [[01.3 - Creacion de Usuarios y Cuentas de Sistema|01.3]] y [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-test)|06.2]].
+Antes manteníamos cuentas de testbench fijas (`niri-test`, `nyxuri-upstream`, `omarchy-test`), pero tener múltiples `$HOME`, cachés y plugins duplicados todo el tiempo solo come espacio en el SSD cuando ni siquiera estás probando nada. Ahora el trato es sencillo: **creás el usuario justo cuando toca validar, probás al cien y lo destruís al terminar**. Para detalles adicionales de provisión y listas de verificación podés apoyarte en [[01.3 - Creacion de Usuarios y Cuentas de Sistema|01.3]] y [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-upstream)|06.2]].
 
 ### Paso 1 — Crear el usuario temporal
 
-Elegí el perfil que vas a probar (`"niri-test"`, `"nyxuri-test"` o `"omarchy-test"`), creá la cuenta con los grupos del sistema, asignale contraseña para poder entrar por SDDM, habilitá `linger` y dejá lista su regla de `sudoers` validada con `visudo -cf`:
+Elegí el perfil que vas a probar (`"niri-test"`, `"nyxuri-upstream"` o `"omarchy-test"`), creá la cuenta con los grupos del sistema, asignale contraseña para poder entrar por SDDM, habilitá `linger` y dejá lista su regla de `sudoers` validada con `visudo -cf`:
 
 ```bash
-TEST_USER="niri-test" # También puede ser "nyxuri-test" o "omarchy-test"
+TEST_USER="niri-test" # También puede ser "nyxuri-upstream" o "omarchy-test"
 
 # 1. Crear cuenta y asignar grupos de administración y hardware
 sudo useradd -m -s /bin/bash -G wheel,audio,input,video,kvm,storage,adbusers "$TEST_USER"
@@ -74,7 +74,7 @@ rm -f "$tmp"
   sudo -u "$TEST_USER" -H chezmoi apply --source=/z/rf-dotfiles --force
   ```
 
-- **Adicional solo para Nyxuri:** además del Chezmoi común (`/z/rf-dotfiles`) de arriba, desplegá el perfil de [`robert-flo/PJ-NIRI-fo-nyxuri`](https://github.com/robert-flo/PJ-NIRI-fo-nyxuri/tree/personal) sobre esa cuenta (detalle completo de unidades en [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-test)|06.2]]):
+- **Adicional solo para Nyxuri:** además del Chezmoi común (`/z/rf-dotfiles`) de arriba, desplegá el perfil de [`robert-flo/PJ-NIRI-fo-nyxuri`](https://github.com/robert-flo/PJ-NIRI-fo-nyxuri/tree/personal) sobre esa cuenta (detalle completo de unidades en [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-upstream)|06.2]]):
   ```bash
   sudo -u "$TEST_USER" -H nyxuri install full
   ```
@@ -84,7 +84,7 @@ rm -f "$tmp"
 Primero chequeá que la configuración del compositor sea válida sin siquiera salir de tu terminal:
 
 ```bash
-# Para entornos Niri (niri-test o nyxuri-test)
+# Para entornos Niri (niri-test o nyxuri-upstream)
 sudo -u "$TEST_USER" -H niri validate -c "/home/${TEST_USER}/.config/niri/config.kdl"
 
 # Para entornos Hyprland (omarchy-test)
@@ -184,5 +184,5 @@ flowchart TD
 - [[01_1_sudo_sin_contrasena|➡️ Configuración de Privilegios: Sudo sin Contraseña]]
 - [[01.3 - Creacion de Usuarios y Cuentas de Sistema|➡️ Procedimiento de Creación de Usuarios]]
 - [[02.1 - Directorio Compartido (z) y Permisos ACL|➡️ Configuración del Pool Compartido /z/]]
-- [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-test)|➡️ Validación en Usuario Limpio (Testbench)]]
+- [[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-upstream)|➡️ Validación en Usuario Limpio (Testbench)]]
 - [[00_0_mapa_general_del_sistema|🏠 Volver al Índice General]]

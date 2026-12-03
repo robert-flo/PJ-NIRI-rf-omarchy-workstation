@@ -32,8 +32,7 @@ readonly UP_DISPOSABLE_USERS=(
   "niri-test"
   "niri-upstream"
   "nyxuri"
-  "nyxuri-test"
-  "nyxuri-legacy"
+  "nyxuri-upstream"
   "omarchy-test"
 )
 

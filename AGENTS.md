@@ -61,24 +61,24 @@ Este repositorio (`PJ-NIRI-rf-omarchy-workstation`) persigue una visión fundame
   - `niri-upstream`: Entorno de referencia pura vanilla directo de upstream sin personalizaciones ni reglas locales (desechable, auto-regenerado en login desde `/z/rf-dotfiles/.upstream/` y `/opt/clavis-upstream`).
   - `niri-test` (referenciado también como `sura`): Gemelo idéntico del usuario de producción `niri` para pruebas de escritorio (desechable: se le puede hacer wipe en cualquier momento y se auto-regenera en cada login desde `rf-dotfiles`).
   - `nyxuri`: Entorno de escritorio Wayland bajo Noctalia Shell / Nyxuri Engine (Edge T3 M4, desechable, auto-regenerado en login).
-  - `nyxuri-test`: Entorno de pruebas y testbench para Nyxuri Edge (desechable, auto-regenerado en login).
-  - `nyxuri-legacy`: Entorno de escritorio bajo Nyxuri Stable (tag `v3.1.0` de upstream, desechable, auto-regenerado en login).
+  - `nyxuri-upstream`: Entorno de pruebas y testbench para Nyxuri Edge (desechable, auto-regenerado en login).
+  - `nyxuri-upstream`: Entorno de escritorio bajo Nyxuri Stable (tag `v3.1.0` de upstream, desechable, auto-regenerado en login).
   - `omarchy-test`: Entorno de pruebas y testbench para Omarchy 4.6 (desechable, auto-regenerado en login).
   - `alexsh`: Entorno persistente y aislado para la experiencia completa de `alexsh-coder/quickshell-dots` sobre Hyprland (fork `robert-flo/quickshell-dots`, rama `personal` con estrategia `adr0024` en `forkhub`, excluido de `rf-dotfiles` y `/etc/skel`, gestionado vía `scripts/omarchy-onboarding/install-alexsh.sh` / `make install-alexsh`).
   - `guest`: Entorno amnésico volátil montado en RAM (`tmpfs` 8GB, destrucción inmediata al logout).
   - `sandbox`: Entorno amnésico desechable de alto rendimiento sobre Btrfs CoW (aceleración GPU nativa, rollback automático en 3 capas al arranque, login y logout).
   - *Nota sobre usuarios desechables:* `disposable-session-manager.sh` gestiona la purga amnésica y el re-despliegue canónico vía Chezmoi SSoT en cada login vía PAM `open_session`.
 - Configuración unificada de dotfiles y manifiesto de paquetes: `robert-flo/rf-dotfiles` con **Chezmoi** (alojado en `/z/rf-dotfiles`, ver [[docs/adr/0003-chezmoi-unificacion-dotfiles-y-paquetes|ADR 0003]]).
-- Configuración de usuario de `nyxuri`/`nyxuri-test`: `robert-flo/PJ-NIRI-fo-nyxuri` (Edge) y dotfiles compartidos vía Chezmoi.
-- Configuración de usuario de `nyxuri-legacy`: `ech678/Nyxuri` tag `v3.1.0` (Estable).
+- Configuración de usuario de `nyxuri`/`nyxuri-upstream`: `robert-flo/PJ-NIRI-fo-nyxuri` (Edge) y dotfiles compartidos vía Chezmoi.
+- Configuración de usuario de `nyxuri-upstream`: `ech678/Nyxuri` tag `v3.1.0` (Estable).
 - Almacenamiento compartido multiusuario: `/z/` (`/z/rf-dotfiles`, `/z/nvims`, `/z/wallpaper-collection`, `/z/nyxuri`) con permisos `2770` (setgid + wheel) y ACLs por defecto.
 - Archivos de sistema (fuera de `$HOME`): copia exacta en `assets/system/<ruta absoluta>`. Si cambias uno en la máquina, actualiza su copia y la nota que lo explica (`07.4`).
 
 ### Protocolo de Wipe / Regeneración de Modificaciones en Usuarios
 
 Cuando el usuario pida "wipe", "reseteo" o "regeneración a estado original" de las modificaciones de usuario:
-1. **Obligatorio preguntar:** El agente **NUNCA** debe ejecutar el wipe a ciegas. Debe preguntar de forma explícita en cuáles usuarios se desea aplicar (generalmente serán los usuarios `*-test` como `niri-test` y `nyxuri-test`, pero permitiendo seleccionar o confirmar cuentas de producción como `niri`, `nyxuri` o `nyxuri-legacy`).
-2. **Procedimiento formal:** Seguir los pasos detallados en la nota `[[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-test)]]` según la familia de configuración del usuario (dotbare vs nyxuri edge vs nyxuri stable).
+1. **Obligatorio preguntar:** El agente **NUNCA** debe ejecutar el wipe a ciegas. Debe preguntar de forma explícita en cuáles usuarios se desea aplicar (generalmente serán los usuarios `*-test` como `niri-test` y `nyxuri-upstream`, pero permitiendo seleccionar o confirmar cuentas de producción como `niri`, `nyxuri` o `nyxuri-upstream`).
+2. **Procedimiento formal:** Seguir los pasos detallados en la nota `[[06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-upstream)]]` según la familia de configuración del usuario (dotbare vs nyxuri edge vs nyxuri stable).
 3. **Persistencia Neovim:** La suite unificada de `/z/nvims/` (`nvim`, `rvim`, `cvim`, `2kvim`) opera nativamente vía XDG (`XDG_CONFIG_DIRS="/z/nvims"`) sin requerir symlinks de usuario; validar siempre que levanten limpiamente en modo `--headless`.
 4. **Stack Android / Google:** Asegurar la presencia de variables `ANDROID_HOME` y rutas compartidas en `~/.bashrc` y `~/.config/fish/conf.d/android.fish`.
 
