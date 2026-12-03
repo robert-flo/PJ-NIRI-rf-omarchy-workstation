@@ -38,6 +38,12 @@ TITLEBARS_PKGBUILD_DIR="${SCRIPT_DIR}/pkgbuilds/omarchy-hyprland-titlebars-git"
 # shellcheck source=lib-user-provisioning.sh
 source "${SCRIPT_DIR}/lib-user-provisioning.sh"
 
+# sudo conserva el cwd del invocador: si el vault vive bajo un $HOME 0700,
+# los comandos ejecutados como usuario destino (git, mise…) fallan al
+# resolver getcwd con "Invalid path ... Permission denied". Todas las rutas
+# del script son absolutas, así que se pasa a un cwd neutral y accesible.
+cd /
+
 TARGET_USER="alexsh"
 TARGET_HOME="${UP_HOME_ROOT%/}/${TARGET_USER}"
 FORK_URL="https://github.com/robert-flo/quickshell-dots.git"
