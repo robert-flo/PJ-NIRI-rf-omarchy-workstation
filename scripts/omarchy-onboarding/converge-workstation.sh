@@ -1027,14 +1027,32 @@ fi
 # Asegurar enlaces de fuentes MapleMono para SDDM Rice (tras instalación de tipografías en Capa 03)
 sync_sddm_rice_fonts
 
-# Configurar SDDM (tema Rice) como Display Manager por defecto (compatible con HyDE, Niri, Clavis, Nyxuri y Omarchy)
-if ! systemctl is-enabled sddm.service >/dev/null 2>&1 || systemctl is-enabled greetd.service >/dev/null 2>&1; then
-  log_change "[CAMBIO] Habilitando SDDM (tema Rice) como Display Manager por defecto..."
-  CHANGES=$((CHANGES + 1))
-  run systemctl disable greetd.service || true
-  run systemctl enable --force sddm.service || true
+# Configurar el Display Manager por defecto.
+# omarchy 4.5 usa SDDM (tema Rice); omarchy 4.6 pasó a greetd y puede no
+# tener sddm instalado. Habilitar una unidad inexistente falla y, si antes se
+# deshabilitó greetd, el sistema queda sin DM al reiniciar. Se elige según lo
+# que esté realmente instalado.
+if [[ -f /usr/lib/systemd/system/sddm.service || -f /etc/systemd/system/sddm.service ]]; then
+  if ! systemctl is-enabled sddm.service >/dev/null 2>&1 || systemctl is-enabled greetd.service >/dev/null 2>&1; then
+    log_change "[CAMBIO] Habilitando SDDM (tema Rice) como Display Manager por defecto..."
+    CHANGES=$((CHANGES + 1))
+    if [[ -f /usr/lib/systemd/system/greetd.service || -f /etc/systemd/system/greetd.service ]]; then
+      run systemctl disable greetd.service || true
+    fi
+    run systemctl enable --force sddm.service || true
+  else
+    log_ok "[✓] ya SDDM (tema Rice) está habilitado como Display Manager por defecto."
+  fi
+elif [[ -f /usr/lib/systemd/system/greetd.service || -f /etc/systemd/system/greetd.service ]]; then
+  if ! systemctl is-enabled greetd.service >/dev/null 2>&1; then
+    log_change "[CAMBIO] Habilitando greetd (Display Manager de omarchy 4.6)..."
+    CHANGES=$((CHANGES + 1))
+    run systemctl enable --force greetd.service || true
+  else
+    log_ok "[✓] ya greetd está habilitado como Display Manager por defecto."
+  fi
 else
-  log_ok "[✓] ya SDDM (tema Rice) está habilitado como Display Manager por defecto."
+  log_ok "[✓] no se detecta sddm ni greetd instalados; se conserva el Display Manager actual."
 fi
 
 # 4.6 Despliegue Unificado de Dotfiles vía Chezmoi (Single Source of Truth, con todos los hooks run_*)
