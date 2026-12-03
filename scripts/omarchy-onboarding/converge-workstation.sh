@@ -679,8 +679,27 @@ else
   )
 fi
 
+# ==============================================================================
+# Resolución de conflictos de archivos conocidos entre paquetes
+# ==============================================================================
+# folio (nuevo gestor de Omarchy 4.6) y nautilus (dependencia de
+# xdg-desktop-portal-gnome) reclaman la misma ruta:
+#   /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
+# El estándar de esta estación usa Nautilus como gestor de inode/directory
+# (ver 07.1 - Mapa Completo de Atajos), así que folio se retira antes de la
+# transacción. No es una dependencia de nada instalado: `pacman -R` fallará si
+# algún día lo fuera, en vez de forzar el sistema a un estado inconsistente.
+if pacman -Qq folio >/dev/null 2>&1; then
+  log_change "[CAMBIO] Retirando folio: colisiona con nautilus por FileManager1.service..."
+  CHANGES=$((CHANGES + 1))
+  run pacman -R --noconfirm folio
+fi
+
 MISSING_PKGS=()
 for pkg in "${PERSONAL_PKGS[@]}" "${OFFICIAL_PKGS[@]}"; do
+  # ravn-webapps se compila aparte con un parche local para no duplicar los
+  # iconos de Netflix que ya pertenecen a omarchy-settings (ver más abajo).
+  [[ "$pkg" == "ravn-webapps" ]] && continue
   if ! pacman -Qi "$pkg" >/dev/null 2>&1; then
     if pacman -Si "$pkg" >/dev/null 2>&1; then
       MISSING_PKGS+=("$pkg")
@@ -701,6 +720,39 @@ else
   log_ok "[✓] ya todos los paquetes de [omarchy-personal] y el Toolchain oficial están instalados."
 fi
 
+# ravn-webapps: el paquete publicado en [omarchy-personal] incluye
+# usr/share/icons/hicolor/{48x48,256x256}/apps/netflix.png, que ya pertenece a
+# omarchy-settings. Instalarlo con --overwrite dejaría la misma ruta registrada
+# en dos paquetes y rompería las actualizaciones futuras de ambos. En su lugar
+# se compila el PKGBUILD vendorizado de scripts/omarchy-onboarding/pkgbuilds,
+# que omite esos dos iconos (omarchy-settings sigue proveyéndolos).
+RAVN_WEBAPPS_PKGBUILD_DIR="${SCRIPT_DIR}/pkgbuilds/ravn-webapps"
+if ! pacman -Qq ravn-webapps >/dev/null 2>&1 \
+   || pacman -Qlq ravn-webapps 2>/dev/null | grep -q '/netflix\.png$'; then
+  log_change "[CAMBIO] Compilando e instalando ravn-webapps sin iconos duplicados de omarchy-settings..."
+  CHANGES=$((CHANGES + 1))
+  if [[ "$DRY_RUN" == true ]]; then
+    log_change "[DRY-RUN] se compilaría ${RAVN_WEBAPPS_PKGBUILD_DIR}/PKGBUILD y se instalaría con pacman -U."
+  else
+    if [[ ! -f "${RAVN_WEBAPPS_PKGBUILD_DIR}/PKGBUILD" ]]; then
+      log_err "No se encontró ${RAVN_WEBAPPS_PKGBUILD_DIR}/PKGBUILD; no se puede instalar ravn-webapps."
+      exit 1
+    fi
+    tmp_ravn="$(mktemp -d "${TMPDIR:-/tmp}/ravn-webapps-pkg.XXXXXX")"
+    cp "${RAVN_WEBAPPS_PKGBUILD_DIR}/PKGBUILD" "$tmp_ravn/PKGBUILD"
+    chown -R "$INVOKING_USER:$(id -gn "$INVOKING_USER")" "$tmp_ravn"
+    if ! sudo -u "$INVOKING_USER" -H bash -c "cd '$tmp_ravn' && makepkg -f --noconfirm"; then
+      rm -rf "$tmp_ravn"
+      log_err "No se pudo compilar ravn-webapps parcheado."
+      exit 1
+    fi
+    run pacman -U --noconfirm "$tmp_ravn"/ravn-webapps-*.pkg.tar.zst
+    rm -rf "$tmp_ravn"
+  fi
+else
+  log_ok "[✓] ya ravn-webapps está instalado sin colisión de iconos con omarchy-settings."
+fi
+
 # Garantizar Java 21 como runtime por defecto del sistema
 if command -v archlinux-java >/dev/null 2>&1; then
   cur_java="$(archlinux-java get 2>/dev/null || echo "")"
@@ -711,6 +763,28 @@ if command -v archlinux-java >/dev/null 2>&1; then
       archlinux-java set java-21-openjdk 2>/dev/null || true
     fi
   fi
+fi
+
+# yay corre como INVOKING_USER (sin privilegios) y libalpm valida la firma de
+# los repositorios, incluido [omarchy-personal]. /etc/pacman.d/gnupg es
+# 0700 root, así que yay aborta con:
+#   error: database 'omarchy-personal' is not valid (invalid or corrupted database (PGP signature))
+# Se concede lectura al grupo wheel solo sobre el material público del keyring;
+# private-keys-v1.d y secring.gpg conservan 0700/0600 de root.
+PACMAN_GPGDIR="/etc/pacman.d/gnupg"
+if [[ -d "$PACMAN_GPGDIR" && "$(stat -c '%a:%G' "$PACMAN_GPGDIR" 2>/dev/null || true)" != "750:wheel" ]]; then
+  log_change "[CAMBIO] Permitiendo al grupo wheel leer el keyring público de pacman (necesario para yay sin root)..."
+  CHANGES=$((CHANGES + 1))
+  run chgrp wheel "$PACMAN_GPGDIR"
+  run chmod 750 "$PACMAN_GPGDIR"
+  for _gpg_file in pubring.gpg trustdb.gpg tofu.db gpg.conf gpg-agent.conf; do
+    if [[ -f "${PACMAN_GPGDIR}/${_gpg_file}" ]]; then
+      run chgrp wheel "${PACMAN_GPGDIR}/${_gpg_file}"
+      run chmod 640 "${PACMAN_GPGDIR}/${_gpg_file}"
+    fi
+  done
+else
+  log_ok "[✓] el keyring público de pacman ya es legible por el grupo wheel."
 fi
 
 # Paquetes de AUR requeridos por Clavis / Nyxuri / Dotfiles y Ecosistema Google/Android

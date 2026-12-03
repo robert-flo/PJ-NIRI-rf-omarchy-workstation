@@ -1,0 +1,45 @@
+# Maintainer: Roberto Flores <robert-flo>
+#
+# Rebuild local de ravn-webapps para esta estación de trabajo.
+#
+# ¿Por qué existe este PKGBUILD? El paquete publicado en [omarchy-personal]
+# incluye usr/share/icons/hicolor/{48x48,256x256}/apps/netflix.png, rutas que
+# también pertenecen a omarchy-settings. pacman aborta la transacción completa
+# con "exists in filesystem (owned by omarchy-settings)" y no es correcto
+# resolverlo con --overwrite: dejaría el mismo archivo registrado en dos
+# paquetes y rompería las actualizaciones futuras de ambos.
+#
+# La solución es no empaquetar esos dos iconos: el lanzador Netflix.desktop usa
+# Icon=netflix y omarchy-settings ya provee el icono en el sistema.
+pkgname=ravn-webapps
+pkgver=1.1.8
+pkgrel=2
+pkgdesc='Universal web application launchers, icons and runtime launcher for the RaVN workstation'
+arch=('any')
+url='https://github.com/robert-flo/ravn-webapps'
+license=('MIT')
+options=('!debug')
+depends=('bash' 'hicolor-icon-theme')
+optdepends=(
+  'google-chrome: Google Chrome browser'
+  'brave-bin: Brave browser'
+  'chromium: Open source Chromium browser'
+  'microsoft-edge-stable-bin: Microsoft Edge browser'
+  'uwsm: Wayland Systemd Session Manager for app cgroup isolation'
+)
+source=(
+  "${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz"
+)
+sha256sums=(
+  '78c18cc0f0094e6957d0a76472e8e783cac6ada1ab5a0f094cbbb1d03b720f85'
+)
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  make DESTDIR="${pkgdir}" install
+
+  # Rutas ya provistas por omarchy-settings: no duplicar su propiedad.
+  rm -f \
+    "${pkgdir}/usr/share/icons/hicolor/48x48/apps/netflix.png" \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/netflix.png"
+}
