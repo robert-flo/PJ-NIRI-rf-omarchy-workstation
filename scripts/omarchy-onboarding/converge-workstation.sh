@@ -486,6 +486,10 @@ install_sys_file "/etc/sddm.conf.d/10-wayland.conf" "0644" "root:root"
 install_sys_file "/etc/sddm.conf.d/99-omarchy-login.conf" "0644" "root:root"
 install_sys_file "/etc/sddm.conf.d/greeter.conf" "0644" "root:root"
 install_sys_file "/etc/sddm.conf.d/theme.conf" "0644" "root:root"
+# Config mínimo del compositor del greeter SDDM en Wayland (referenciado por
+# 10-wayland.conf). Upstream lo eliminó al migrar a greetd, pero esta estación
+# usa SDDM obligatorio: sin este archivo el greeter no arranca.
+install_sys_file "/usr/share/sddm/hyprland.lua" "0644" "root:root"
 install_sys_file "/usr/local/bin/sddm-rice-sync" "0755" "root:root"
 install_sys_file "/etc/sudoers.d/sddm-rice" "0440" "root:root"
 
