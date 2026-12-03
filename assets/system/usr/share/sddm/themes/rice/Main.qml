@@ -35,6 +35,7 @@ Rectangle {
     // sin impedir el override manual con click o Up/Down.
     readonly property var preferredSessions: ({
         "alexsh": "Hyprland",
+        "omarchy": "Omarchy",
         "niri": "Niri",
         "niri-classic": "Niri",
         "niri-test": "Niri",
