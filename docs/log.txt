@@ -1,0 +1,519 @@
+sudo ./scripts/omarchy-onboarding/onboard-machine.sh --padre --full
+
+[INFO] Iniciando Onboarding en Modo: \e[1;35mPADRE\e[0m (Dry-run: false)
+[✓] ya el usuario 'omarchy' existe y pertenece al grupo wheel.
+
+[INFO] === [Etapa 0/4] Pre-Flight: Sudo sin Contraseña, Flota y Forks Upstream ===
+[✓] ya el usuario 'omarchy' cuenta con sudo sin contraseña en /etc/sudoers.d/04_omarchy.
+[✓] ya el usuario 'omarchy' cuenta con sudo sin contraseña en /etc/sudoers.d/zz_04_omarchy.
+[✓] ya las definiciones de flota en /etc/forkhub/repos.d están actualizadas.
+[INFO] Auditando y sincronizando forks contra upstream antes de la instalación...
+========================================================================================================
+                 FORKHUB — Auditoría de Forks contra Upstream Oficial (GitHub API)                      
+========================================================================================================
+ FORK               GRUPO     RAMA FORK      UPSTREAM (RAMA)                ESTADO VS UPSTREAM     ESTRATEGIA
+--------------------------------------------------------------------------------------------------------
+ alexsh-quickshell-dots desktop   personal       alexsh-coder/quickshell-dots:main 🟢 Al día (+2/-0)            adr0024
+ clavis-fish-theme  clavis    personal       StatIndet/clavis-fish-theme:main 🟢 Al día (+3/-0)            adr0024
+ craftzdog          neovim    personal       craftzdog/dotfiles:master      🟢 Al día (+5/-0)            adr0024
+ herdr-sessionizer  tools     main           salkhalil/herdr-sessionizer:main 🟢 Al día (+2/-0)            ff-only
+ key-cli            clavis    personal       StatIndet/key-cli:main         🟢 Al día (+6/-0)            adr0024
+ liquidbird         clavis    personal       StatIndet/liquidbird:main      🟢 Al día (+3/-0)            adr0024
+ mpv-cupertino      clavis    personal       StatIndet/mpv:main             🟢 Al día (+3/-0)            adr0024
+ my_zsh_prompt      clavis    personal       StatIndet/my_zsh_prompt:main   🟢 Al día (+3/-0)            adr0024
+ niri-edge          clavis    personal       StatIndet/niri-edge:main       🟢 Al día (+3/-0)            adr0024
+ nyxuri             nyxuri    personal       ech678/Nyxuri:main             🟢 Al día (+1/-0)            adr0024
+ obsidian-violet    clavis    personal       StatIndet/obsidian-violet:main 🟢 Al día (+6/-0)            adr0024
+ omarchy            omarchy   personal       omacom/omarchy:quattro         🔄 Detrás (-1136/+82)        adr013
+ quickshell-classic clavis    personal-classic StatIndet/quickshell:main      🟢 Al día (+21/-0)           manual
+ quickshell         clavis    personal       StatIndet/quickshell:main      🟢 Al día (+17/-0)           adr0024
+ skills             tools     personal       mattpocock/skills:main         🟢 Al día (+11/-0)           adr0024
+ wallpaper-clavis   clavis    personal       StatIndet/wallpaper:main       ⚠️ Error API/Rama           adr0024
+ wallpapers-nyxuri  nyxuri    master         ech678/wallpaper-collection:master ⚠️ Error API/Rama           ff-only
+========================================================================================================
+ Resumen: 17 forks auditados | 14 al día | 1 con commits pendientes en upstream
+[2026-12-03 02:04:09] [alexsh-quickshell-dots] [✓] alexsh-quickshell-dots (robert-flo/quickshell-dots:personal) ya está al día contra alexsh-coder/quickshell-dots:main.
+[2026-12-03 02:04:09] [clavis-fish-theme] [✓] clavis-fish-theme (robert-flo/PJ-NIRI-fo-clavis-fish-theme:personal) ya está al día contra StatIndet/clavis-fish-theme:main.
+[2026-12-03 02:04:10] [craftzdog] [✓] craftzdog (robert-flo/dotfiles-craftzdog:personal) ya está al día contra craftzdog/dotfiles:master.
+[2026-12-03 02:04:11] [herdr-sessionizer] [✓] herdr-sessionizer (robert-flo/fo-herdr-sessionizer:main) ya está al día contra salkhalil/herdr-sessionizer:main.
+[2026-12-03 02:04:11] [key-cli] [✓] key-cli (robert-flo/PJ-NIRI-fo-key-cli:personal) ya está al día contra StatIndet/key-cli:main.
+[2026-12-03 02:04:12] [liquidbird] [✓] liquidbird (robert-flo/PJ-NIRI-fo-liquidbird:personal) ya está al día contra StatIndet/liquidbird:main.
+[2026-12-03 02:04:13] [mpv-cupertino] [✓] mpv-cupertino (robert-flo/PJ-NIRI-fo-mpv:personal) ya está al día contra StatIndet/mpv:main.
+[2026-12-03 02:04:14] [my_zsh_prompt] [✓] my_zsh_prompt (robert-flo/PJ-NIRI-fo-my_zsh_prompt:personal) ya está al día contra StatIndet/my_zsh_prompt:main.
+[2026-12-03 02:04:14] [niri-edge] [✓] niri-edge (robert-flo/PJ-NIRI-fo-niri-edge:personal) ya está al día contra StatIndet/niri-edge:main.
+[2026-12-03 02:04:15] [nyxuri] [✓] nyxuri (robert-flo/PJ-NIRI-fo-nyxuri:personal) ya está al día contra ech678/Nyxuri:main.
+[2026-12-03 02:04:16] [obsidian-violet] [✓] obsidian-violet (robert-flo/PJ-NIRI-fo-obsidian-violet:personal) ya está al día contra StatIndet/obsidian-violet:main.
+[2026-12-03 02:04:17] [omarchy] Sincronizando omarchy (-1136 commits desde omacom/omarchy:quattro, estrategia: adr013)...
+Auto-merging bin/omarchy-dev-pkg-test
+Auto-merging bin/omarchy-mise-install
+CONFLICT (content): Merge conflict in bin/omarchy-mise-install
+Auto-merging bin/omarchy-pkg-aur-add
+CONFLICT (content): Merge conflict in bin/omarchy-pkg-aur-add
+Auto-merging bin/omarchy-provision-user
+Auto-merging default/hypr/omarchy.lua
+CONFLICT (content): Merge conflict in default/hypr/omarchy.lua
+Auto-merging test/shell.d/provision-user-test.sh
+CONFLICT (content): Merge conflict in test/shell.d/provision-user-test.sh
+Recorded preimage for 'bin/omarchy-mise-install'
+Recorded preimage for 'bin/omarchy-pkg-aur-add'
+Recorded preimage for 'default/hypr/omarchy.lua'
+Recorded preimage for 'test/shell.d/provision-user-test.sh'
+Automatic merge failed; fix conflicts and then commit the result.
+[2026-12-03 02:06:27] [omarchy] ERROR: Conflicto de merge en omarchy (ADR-013). Requiere resolución en rama sync/quattro-20261203-12955d194.
+[2026-12-03 02:06:29] [quickshell-classic] [✓] quickshell-classic (robert-flo/quickshell:personal-classic) ya está al día contra StatIndet/quickshell:main.
+[2026-12-03 02:06:29] [quickshell] [✓] quickshell (robert-flo/quickshell:personal) ya está al día contra StatIndet/quickshell:main.
+[2026-12-03 02:06:30] [skills] [✓] skills (robert-flo/skills:personal) ya está al día contra mattpocock/skills:main.
+[2026-12-03 02:06:31] [wallpaper-clavis] ERROR: No se pudo comparar robert-flo/PJ-NIRI-fo-wallpaper (personal) contra StatIndet/wallpaper:main.
+[2026-12-03 02:06:31] [wallpapers-nyxuri] ERROR: No se pudo comparar robert-flo/wallpaper-collection (master) contra ech678/wallpaper-collection:master.
+[2026-12-03 02:06:31] [forkhub] Sincronización upstream finalizada. Sincronizados: 0 | Al día: 14 | Con errores/conflictos: 3
+[✓] ya la flota de forks fue verificada y sincronizada contra upstream.
+
+[INFO] === [Etapa 1/4] Configuración Criptográfica, Almacenamiento y Pacman ===
+[✓] ya los paquetes base acl y git están instalados.
+[✓] ya el propietario de /z es root:wheel.
+[✓] ya los permisos de /z son válidos (2770).
+[✓] ya las ACLs de /z están configuradas correctamente.
+[✓] ya la clave GPG personal (E954119B629B58F6) está confiada con huella correcta.
+[✓] ya la clave retirada (76AFFCC217DB9FC4) no está en el llavero.
+[✓] ya el drop-in /etc/pacman.d/omarchy-personal.conf está actualizado.
+[✓] ya el flag de desarrollo /etc/pacman.d/omarchy-personal-dev.flag está presente.
+[✓] ya el hook pre-refresh /home/omarchy/.config/omarchy/hooks/pre-refresh-pacman.d/10-omarchy-personal está actualizado.
+[INFO] Convergencia de /etc/pacman.conf mediante hook pre-refresh...
+[✓] ya pacman.conf estaba convergido.
+[✓] ya el repositorio omarchy-personal y la base de datos de pacman están sincronizados.
+
+[INFO] === [Etapa 2/4] Configuración de Estación de Desarrollo (Modo PADRE) ===
+[INFO] PADRE no corre 'omarchy update': el par -dev viene de /z/fo-omarchy vía 'omarchy dev link' y un update desatendido pisaría el código en vivo; actualizá a mano con 'omarchy update' cuando el árbol esté limpio.
+[INFO] Verificando meta-workspace de la flota en /z/pj-omarchy...
+[✓] ya el meta-workspace /z/pj-omarchy existe (se conserva sin pull para proteger cambios locales).
+[INFO] Alineando repositorios hijos en /z/pj-omarchy...
+[✓] ya el repositorio 'fo-omarchy' (robert-flo/omarchy) está presente.
+[✓] ya el repositorio 'fo-omarchy-pkgs' (robert-flo/omarchy-pkgs) está presente.
+[✓] ya el repositorio 'rf-omarchy-personal-repo' (robert-flo/omarchy-personal-repo) está presente.
+[✓] ya el repositorio 'rf-fork-docs' (robert-flo/fork-docs) está presente.
+[✓] ya el repositorio 'rf-scratchpad' (robert-flo/scratchpad) está presente.
+[✓] ya el repositorio 'rf-omarchy-personal-archive-2026-09' (robert-flo/omarchy-personal-archive-2026-09) está presente.
+[✓] ya existe /z/pj-omarchy/pj-omarchy.code-workspace (dueño: pj-omarchy).
+[✓] ya los permisos y ACLs en /z/pj-omarchy son correctos.
+[✓] ya core.fileMode está en false en los repositorios del workspace.
+[✓] ya gh apunta por defecto a origin en los forks del workspace.
+[✓] ya git config --system safe.directory no contiene duplicados.
+[✓] ya git config --system safe.directory contiene '/z/pj-omarchy'.
+[✓] ya git config --system safe.directory contiene '/z/pj-omarchy/*'.
+[✓] ya el symlink /z/fo-omarchy apunta correctamente a /z/pj-omarchy/fo-omarchy.
+[✓] ya el symlink /z/fork-docs apunta correctamente a /z/pj-omarchy/rf-fork-docs.
+[INFO] Verificando Modo Live hacia /z/pj-omarchy/fo-omarchy...
+[✓] ya Modo Live de desarrollo apunta a /z/pj-omarchy/fo-omarchy (ruta real).
+
+[INFO] === [Etapa 3/4] Verificación del Estado del Sistema ===
+[✓] ya los paquetes omarchy requeridos están verificados.
+[✓] ya el repositorio [omarchy-personal] está verificado.
+[✓] ya 'omarchy dev status' verificó el enlace de desarrollo.
+[✓] ya todas las comprobaciones del sistema pasaron exitosamente.
+
+==========================================================================
+Cambios aplicados: 0
+[✓] Onboarding completado exitosamente en Modo: PADRE.
+==========================================================================
+
+[INFO] === Ejecutando Convergencia Integral de Capas 01-07 (--full) ===
+
+[INFO] === [Capa 01] Core del Sistema: Sudoers, Intel i915, Usuarios y SDDM ===
+[✓] ya /etc/sudoers.d/zz_04_omarchy está activo (NOPASSWD garantizado en orden léxico).
+[✓] ya los secretos esenciales (/etc/rclone/rclone.conf y ~/.ssh) están presentes (usa --unlock-secrets para re-desbloquear).
+[✓] ya /etc/modprobe.d/i915.conf (enable_sagv=0) está aplicado.
+[✓] ya los perfiles multi-usuario (niri niri-classic niri-upstream niri-test nyxuri nyxuri-test nyxuri-legacy omarchy-test hyde alexsh) están aprovisionados.
+[CAMBIO] Creando usuario amnésico 'guest' (UID 1007) sin /etc/skel (home vacío 0700)...
+useradd: UID 1007 is not unique
+install: invalid user 'guest'
+[CAMBIO] Creando usuario amnésico 'sandbox' (UID 1008) sin /etc/skel (home vacío 0700)...
+useradd: UID 1008 is not unique
+install: invalid user 'sandbox'
+[✓] ya el autologin de SDDM está desactivado.
+[✓] ya el tema SDDM Rice está sincronizado en /usr/share/sddm/themes/rice.
+
+[INFO] === [Capa 02] Almacenamiento Compartido (/z, /zt, /z-drive), Wallpapers y synchub ===
+[✓] ya la estructura de directorios compartidos (/z, /zt, /z-drive, /opt/android-sdk) existe.
+[✓] ya el repositorio compartido de dotfiles /z/rf-dotfiles está sincronizado.
+[✓] ya el repositorio compartido de wallpapers /z/wallpaper-collection está sincronizado.
+
+[INFO] === [Capa 03] Paquetes [omarchy-personal], Toolchain Global y Entorno Android ===
+[✓] ya todos los paquetes de [omarchy-personal] y el Toolchain oficial están instalados.
+[✓] ya ravn-webapps 1.1.9-1 viene de [omarchy-personal] sin colisión de iconos.
+[✓] ya sddm está instalado.
+[✓] el keyring público de pacman ya es legible por el grupo wheel.
+[✓] ya los paquetes AUR requeridos están instalados.
+[✓] ya los componentes base de Android SDK (API 35 y Build-Tools 35.0.0) están aprovisionados.
+
+[INFO] === [Capa 04] Entornos de Escritorio: Niri Edge, key-cli, Clavis y Nyxuri ===
+[✓] ya los paquetes de repositorio de Clavis están instalados.
+[✓] ya existe proveedor de Quickshell (quickshell 0.3.2.r7.g2b4501a-15).
+[✓] ya los paquetes AUR de Clavis (qt6-m3shapes-git, libcava, ttf-lxgw-wenkai-screen, mpvpaper, rime-ice-git) están instalados.
+[✓] ya el repositorio compartido de dotfiles /z/rf-dotfiles existe.
+[✓] ya el repositorio compartido de wallpapers /z/wallpaper-collection existe.
+[✓] ya /usr/local/bin/niri está compilado e instalado.
+[✓] ya key-cli está instalado.
+[✓] ya Clavis Shell (/etc/xdg/quickshell/clavis) está instalado.
+[✓] ya clavis-fish-theme está compilado e instalado en /usr/local/bin/clavis-fish-theme.
+[✓] ya prompt está compilado e instalado en /usr/local/bin/prompt.
+[✓] ya el tema MacTahoe está instalado en /usr/share/icons.
+[✓] ya el tema MacTahoe GTK está instalado en /usr/share/themes.
+[✓] ya MacTahoe está configurado como tema por defecto a nivel de sistema.
+[✓] ya niri-update.timer está habilitado.
+[✓] ya Clavis Shell Classic (/opt/clavis-classic) está instalado.
+[✓] ya Clavis Shell Upstream (/opt/clavis-upstream) está instalado.
+[✓] ya SDDM (tema Rice) está habilitado como Display Manager por defecto.
+[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para 'omarchy'...
+==> [chezmoi] /etc/pacman.d/linuxmobile-mirrorlist ya estaba
+==> [chezmoi] /etc/pacman.conf ya incluye [linuxmobile]
+==> [chezmoi] Actualizando ravn-webapps si el repo personal trae una versión nueva...
+:: Synchronizing package databases...
+ omarchy-personal downloading...
+ omarchy downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ linuxmobile downloading...
+warning: ravn-webapps-1.1.9-1 is up to date -- skipping
+ there is nothing to do
+==> [chezmoi] Configurando agy statusline para omarchy...
+==> [chezmoi] agy statusline ya configurado en /home/omarchy/.gemini/antigravity-cli/settings.json.
+==> [chezmoi] Retirando statusline de cursor-agent para omarchy...
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/omarchy/.cursor/cli-config.json.
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/omarchy/.config/cursor/cli-config.json.
+==> [chezmoi] Configurando statusline de Grok para omarchy...
+==> [chezmoi] Statusline de Grok ya configurado en /home/omarchy/.grok/config.toml.
+==> [chezmoi] tailscaled.service ya está habilitado y activo.
+==> [chezmoi] MonoCode todavía no tiene base; el proveedor queda para cuando la cree.
+[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para 'niri'...
+==> [chezmoi] /etc/pacman.d/linuxmobile-mirrorlist ya estaba
+==> [chezmoi] /etc/pacman.conf ya incluye [linuxmobile]
+==> [chezmoi] Actualizando ravn-webapps si el repo personal trae una versión nueva...
+:: Synchronizing package databases...
+ omarchy-personal downloading...
+ omarchy downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ linuxmobile downloading...
+warning: ravn-webapps-1.1.9-1 is up to date -- skipping
+ there is nothing to do
+==> [chezmoi] Configurando agy statusline para niri...
+==> [chezmoi] agy statusline ya configurado en /home/niri/.gemini/antigravity-cli/settings.json.
+==> [chezmoi] Retirando statusline de cursor-agent para niri...
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/niri/.config/cursor/cli-config.json.
+==> [chezmoi] Configurando statusline de Grok para niri...
+==> [chezmoi] Statusline de Grok ya configurado en /home/niri/.grok/config.toml.
+==> [chezmoi] tailscaled.service ya está habilitado y activo.
+==> [chezmoi] MonoCode todavía no tiene base; el proveedor queda para cuando la cree.
+[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para 'niri-classic'...
+==> [chezmoi] /etc/pacman.d/linuxmobile-mirrorlist ya estaba
+==> [chezmoi] /etc/pacman.conf ya incluye [linuxmobile]
+==> [chezmoi] Actualizando ravn-webapps si el repo personal trae una versión nueva...
+:: Synchronizing package databases...
+ omarchy-personal downloading...
+ omarchy downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ linuxmobile downloading...
+warning: ravn-webapps-1.1.9-1 is up to date -- skipping
+ there is nothing to do
+==> [chezmoi] Configurando agy statusline para niri-classic...
+==> [chezmoi] agy statusline ya configurado en /home/niri-classic/.gemini/antigravity-cli/settings.json.
+==> [chezmoi] Retirando statusline de cursor-agent para niri-classic...
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/niri-classic/.config/cursor/cli-config.json.
+==> [chezmoi] Configurando statusline de Grok para niri-classic...
+==> [chezmoi] Statusline de Grok ya configurado en /home/niri-classic/.grok/config.toml.
+==> [chezmoi] tailscaled.service ya está habilitado y activo.
+==> [chezmoi] MonoCode todavía no tiene base; el proveedor queda para cuando la cree.
+[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para 'niri-upstream'...
+==> [chezmoi] /etc/pacman.d/linuxmobile-mirrorlist ya estaba
+==> [chezmoi] /etc/pacman.conf ya incluye [linuxmobile]
+==> [chezmoi] Actualizando ravn-webapps si el repo personal trae una versión nueva...
+:: Synchronizing package databases...
+ omarchy-personal downloading...
+ omarchy downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ linuxmobile downloading...
+warning: ravn-webapps-1.1.9-1 is up to date -- skipping
+ there is nothing to do
+==> [chezmoi] Configurando agy statusline para niri-upstream...
+==> [chezmoi] agy statusline ya configurado en /home/niri-upstream/.gemini/antigravity-cli/settings.json.
+==> [chezmoi] Retirando statusline de cursor-agent para niri-upstream...
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/niri-upstream/.config/cursor/cli-config.json.
+==> [chezmoi] Configurando statusline de Grok para niri-upstream...
+==> [chezmoi] Statusline de Grok ya configurado en /home/niri-upstream/.grok/config.toml.
+==> [chezmoi] tailscaled.service ya está habilitado y activo.
+==> [chezmoi] MonoCode todavía no tiene base; el proveedor queda para cuando la cree.
+[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para 'niri-test'...
+==> [chezmoi] /etc/pacman.d/linuxmobile-mirrorlist ya estaba
+==> [chezmoi] /etc/pacman.conf ya incluye [linuxmobile]
+==> [chezmoi] Actualizando ravn-webapps si el repo personal trae una versión nueva...
+:: Synchronizing package databases...
+ omarchy-personal downloading...
+ omarchy downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ linuxmobile downloading...
+warning: ravn-webapps-1.1.9-1 is up to date -- skipping
+ there is nothing to do
+==> [chezmoi] Configurando agy statusline para niri-test...
+==> [chezmoi] agy statusline ya configurado en /home/niri-test/.gemini/antigravity-cli/settings.json.
+==> [chezmoi] Retirando statusline de cursor-agent para niri-test...
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/niri-test/.config/cursor/cli-config.json.
+==> [chezmoi] Configurando statusline de Grok para niri-test...
+==> [chezmoi] Statusline de Grok ya configurado en /home/niri-test/.grok/config.toml.
+==> [chezmoi] tailscaled.service ya está habilitado y activo.
+==> [chezmoi] MonoCode todavía no tiene base; el proveedor queda para cuando la cree.
+[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para 'omarchy-test'...
+==> [chezmoi] /etc/pacman.d/linuxmobile-mirrorlist ya estaba
+==> [chezmoi] /etc/pacman.conf ya incluye [linuxmobile]
+==> [chezmoi] Actualizando ravn-webapps si el repo personal trae una versión nueva...
+:: Synchronizing package databases...
+ omarchy-personal downloading...
+ omarchy downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ linuxmobile downloading...
+warning: ravn-webapps-1.1.9-1 is up to date -- skipping
+ there is nothing to do
+==> [chezmoi] Configurando agy statusline para omarchy-test...
+==> [chezmoi] agy statusline ya configurado en /home/omarchy-test/.gemini/antigravity-cli/settings.json.
+==> [chezmoi] Retirando statusline de cursor-agent para omarchy-test...
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/omarchy-test/.config/cursor/cli-config.json.
+==> [chezmoi] Configurando statusline de Grok para omarchy-test...
+==> [chezmoi] Statusline de Grok ya configurado en /home/omarchy-test/.grok/config.toml.
+==> [chezmoi] tailscaled.service ya está habilitado y activo.
+==> [chezmoi] MonoCode todavía no tiene base; el proveedor queda para cuando la cree.
+[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para 'nyxuri'...
+==> [chezmoi] /etc/pacman.d/linuxmobile-mirrorlist ya estaba
+==> [chezmoi] /etc/pacman.conf ya incluye [linuxmobile]
+==> [chezmoi] Actualizando ravn-webapps si el repo personal trae una versión nueva...
+:: Synchronizing package databases...
+ omarchy-personal downloading...
+ omarchy downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ linuxmobile downloading...
+warning: ravn-webapps-1.1.9-1 is up to date -- skipping
+ there is nothing to do
+==> [chezmoi] Configurando agy statusline para nyxuri...
+==> [chezmoi] agy statusline ya configurado en /home/nyxuri/.gemini/antigravity-cli/settings.json.
+==> [chezmoi] Retirando statusline de cursor-agent para nyxuri...
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/nyxuri/.config/cursor/cli-config.json.
+==> [chezmoi] Configurando statusline de Grok para nyxuri...
+==> [chezmoi] Statusline de Grok ya configurado en /home/nyxuri/.grok/config.toml.
+==> [chezmoi] tailscaled.service ya está habilitado y activo.
+==> [chezmoi] MonoCode todavía no tiene base; el proveedor queda para cuando la cree.
+[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para 'nyxuri-test'...
+==> [chezmoi] /etc/pacman.d/linuxmobile-mirrorlist ya estaba
+==> [chezmoi] /etc/pacman.conf ya incluye [linuxmobile]
+==> [chezmoi] Actualizando ravn-webapps si el repo personal trae una versión nueva...
+:: Synchronizing package databases...
+ omarchy-personal downloading...
+ omarchy downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ linuxmobile downloading...
+warning: ravn-webapps-1.1.9-1 is up to date -- skipping
+ there is nothing to do
+==> [chezmoi] Configurando agy statusline para nyxuri-test...
+==> [chezmoi] agy statusline ya configurado en /home/nyxuri-test/.gemini/antigravity-cli/settings.json.
+==> [chezmoi] Retirando statusline de cursor-agent para nyxuri-test...
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/nyxuri-test/.config/cursor/cli-config.json.
+==> [chezmoi] Configurando statusline de Grok para nyxuri-test...
+==> [chezmoi] Statusline de Grok ya configurado en /home/nyxuri-test/.grok/config.toml.
+==> [chezmoi] tailscaled.service ya está habilitado y activo.
+==> [chezmoi] MonoCode todavía no tiene base; el proveedor queda para cuando la cree.
+[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para 'nyxuri-legacy'...
+==> [chezmoi] /etc/pacman.d/linuxmobile-mirrorlist ya estaba
+==> [chezmoi] /etc/pacman.conf ya incluye [linuxmobile]
+==> [chezmoi] Actualizando ravn-webapps si el repo personal trae una versión nueva...
+:: Synchronizing package databases...
+ omarchy-personal downloading...
+ omarchy downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ linuxmobile downloading...
+warning: ravn-webapps-1.1.9-1 is up to date -- skipping
+ there is nothing to do
+==> [chezmoi] Configurando agy statusline para nyxuri-legacy...
+==> [chezmoi] agy statusline ya configurado en /home/nyxuri-legacy/.gemini/antigravity-cli/settings.json.
+==> [chezmoi] Retirando statusline de cursor-agent para nyxuri-legacy...
+==> [chezmoi] cursor-agent no tiene el statusline de este repo en /home/nyxuri-legacy/.config/cursor/cli-config.json.
+==> [chezmoi] Configurando statusline de Grok para nyxuri-legacy...
+==> [chezmoi] Statusline de Grok ya configurado en /home/nyxuri-legacy/.grok/config.toml.
+==> [chezmoi] tailscaled.service ya está habilitado y activo.
+==> [chezmoi] MonoCode todavía no tiene base; el proveedor queda para cuando la cree.
+[✓] ya la paleta Matugen (colors.json) está generada para 'niri'.
+[✓] ya clavis/outputs.kdl cuenta con configuración de salida para 'niri'.
+[✓] ya la paleta Matugen (colors.json) está generada para 'niri-test'.
+[✓] ya clavis/outputs.kdl cuenta con configuración de salida para 'niri-test'.
+[✓] ya el usuario 'nyxuri' cuenta con su configuración de Nyxuri.
+[✓] ya el usuario 'nyxuri-test' cuenta con su configuración de Nyxuri.
+[✓] ya el usuario 'nyxuri-legacy' cuenta con su configuración estable.
+[✓] ya los paquetes de repositorio de 'alexsh' están instalados.
+[✓] ya existe proveedor de Quickshell (quickshell 0.3.2.r7.g2b4501a-15).
+[✓] ya los paquetes AUR de 'alexsh' (mpvpaper, maplemono-ttf, elio-bin) están instalados.
+[✓] ya el stack hyprland-git + hyprlock-git + omarchy-hyprland-titlebars-git está instalado.
+[✓] ya /usr/bin/intel_gpu_top cuenta con cap_perfmon+ep.
+[CAMBIO] Clonando https://github.com/robert-flo/quickshell-dots.git (rama personal) en /home/alexsh/dotfiles...
+Cloning into '/home/alexsh/dotfiles'...
+[CAMBIO] Enlazando /home/alexsh/.config/hypr -> /home/alexsh/dotfiles/.config/hypr...
+[CAMBIO] Enlazando /home/alexsh/.config/quickshell -> /home/alexsh/dotfiles/.config/quickshell...
+[CAMBIO] Enlazando /home/alexsh/.config/fastfetch -> /home/alexsh/dotfiles/.config/fastfetch...
+[CAMBIO] Enlazando /home/alexsh/.config/kitty -> /home/alexsh/dotfiles/.config/kitty...
+[CAMBIO] Enlazando /home/alexsh/.config/starship.toml -> /home/alexsh/dotfiles/.config/starship.toml...
+[CAMBIO] Enlazando /home/alexsh/.config/spotify-launcher.conf -> /home/alexsh/dotfiles/.config/spotify-launcher.conf...
+[CAMBIO] Enlazando /home/alexsh/.local/share/applications/spotify-launcher.desktop -> /home/alexsh/dotfiles/.local/share/applications/spotify-launcher.desktop...
+[CAMBIO] Enlazando /home/alexsh/.local/share/applications/geometry-dash.desktop -> /home/alexsh/dotfiles/.local/share/applications/geometry-dash.desktop...
+[CAMBIO] Enlazando /home/alexsh/.local/share/icons/Suru++-Extra -> /home/alexsh/dotfiles/.local/share/icons/Suru++-Extra...
+[CAMBIO] Enlazando /home/alexsh/.local/bin/pixfetch -> /home/alexsh/dotfiles/.local/bin/pixfetch...
+[CAMBIO] Enlazando /home/alexsh/.local/bin/reddit-prep -> /home/alexsh/dotfiles/.local/bin/reddit-prep...
+[CAMBIO] Enlazando /home/alexsh/.local/bin/tn -> /home/alexsh/dotfiles/.local/bin/tn...
+[CAMBIO] Enlazando /home/alexsh/.bashrc -> /home/alexsh/dotfiles/.bashrc...
+[CAMBIO] Sembrando hardware.lua (monitor_scale = 1, TZ = America/El_Salvador) para 'alexsh'...
+[CAMBIO] Configurando /home/alexsh/.config/environment.d/99-tz.conf (TZ=America/El_Salvador)...
+[CAMBIO] Compilando plugin cursorshape para 'alexsh'...
+[CAMBIO] Instalando tema de iconos Suru++-Asprómauros para 'alexsh'...
+Cloning into '/zt/.tmp/suru-icons.cucllM/repo'...
+[CAMBIO] Instalando releases oficiales v1.0 (pixel-art, wallpapers 1080p/4K, videos 1080p/4K)...
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0  7 117.9M   7  9.25M   0      0  6.38M      0   00:18   00:01   00:17  9.25M 17 117.9M  17 20.46M   0      0  8.35M      0   00:14   00:02   00:12 10.22M 26 117.9M  26 31.65M   0      0  9.17M      0   00:12   00:03   00:09 10.54M 36 117.9M  36 42.86M   0      0  9.63M      0   00:12   00:04   00:08 10.71M 45 117.9M  45 54.05M   0      0  9.91M      0   00:11   00:05   00:06 10.80M 55 117.9M  55 65.24M   0      0 10.11M      0   00:11   00:06   00:05 11.19M 64 117.9M  64 76.44M   0      0 10.26M      0   00:11   00:07   00:04 11.19M 74 117.9M  74 87.63M   0      0 10.37M      0   00:11   00:08   00:03 11.19M 83 117.9M  83 98.83M   0      0 10.45M      0   00:11   00:09   00:02 11.19M 93 117.9M  93 110.0M   0      0 10.52M      0   00:11   00:10   00:01 11.19M100 117.9M 100 117.9M   0      0 10.57M      0   00:11   00:11         11.19M100 117.9M 100 117.9M   0      0 10.57M      0   00:11   00:11         11.19M100 117.9M 100 117.9M   0      0 10.57M      0   00:11   00:11         11.19M
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0 35 23.42M  35  8.40M   0      0  5.93M      0   00:03   00:01   00:02  8.40M 83 23.42M  83 19.60M   0      0  8.11M      0   00:02   00:02          9.80M100 23.42M 100 23.42M   0      0  8.49M      0   00:02   00:02          9.80M100 23.42M 100 23.42M   0      0  8.49M      0   00:02   00:02          9.80M100 23.42M 100 23.42M   0      0  8.49M      0   00:02   00:02          9.80M
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0 20 46.78M  20  9.36M   0      0  6.43M      0   00:07   00:01   00:06  9.36M 43 46.78M  43 20.56M   0      0  8.37M      0   00:05   00:02   00:03 10.27M 67 46.78M  67 31.76M   0      0  9.19M      0   00:05   00:03   00:02 10.58M 91 46.78M  91 42.95M   0      0  9.63M      0   00:04   00:04         10.73M100 46.78M 100 46.78M   0      0  9.75M      0   00:04   00:04         10.73M100 46.78M 100 46.78M   0      0  9.75M      0   00:04   00:04         10.73M100 46.78M 100 46.78M   0      0  9.75M      0   00:04   00:04         10.73M
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0  4 166.7M   4  7.79M   0      0  5.28M      0   00:31   00:01   00:30  7.79M 11 166.7M  11 18.99M   0      0  7.67M      0   00:21   00:02   00:19  9.49M 18 166.7M  18 30.11M   0      0  8.66M      0   00:19   00:03   00:16 10.03M 24 166.7M  24 41.31M   0      0  9.22M      0   00:18   00:04   00:14 10.32M 31 166.7M  31 52.51M   0      0  9.58M      0   00:17   00:05   00:12 10.50M 38 166.7M  38 63.69M   0      0  9.83M      0   00:16   00:06   00:10 11.17M 44 166.7M  44 74.89M   0      0 10.01M      0   00:16   00:07   00:09 11.17M 51 166.7M  51 86.10M   0      0 10.15M      0   00:16   00:08   00:08 11.19M 58 166.7M  58 97.29M   0      0 10.26M      0   00:16   00:09   00:07 11.19M 65 166.7M  65 108.4M   0      0 10.35M      0   00:16   00:10   00:06 11.19M 71 166.7M  71 119.7M   0      0 10.42M      0   00:15   00:11   00:04 11.19M 78 166.7M  78 130.8M   0      0 10.49M      0   00:15   00:12   00:03 11.19M 85 166.7M  85 142.0M   0      0 10.54M      0   00:15   00:13   00:02 11.19M 91 166.7M  91 153.2M   0      0 10.58M      0   00:15   00:14   00:01 11.19M 98 166.7M  98 164.4M   0      0 10.62M      0   00:15   00:15         11.19M100 166.7M 100 166.7M   0      0 10.63M      0   00:15   00:15         11.19M100 166.7M 100 166.7M   0      0 10.63M      0   00:15   00:15         11.19M100 166.7M 100 166.7M   0      0 10.63M      0   00:15   00:15         11.19M
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0  3 304.5M   3  9.27M   0      0  6.30M      0   00:48   00:01   00:47  9.27M  6 304.5M   6 20.46M   0      0  8.28M      0   00:36   00:02   00:34 10.23M 10 304.5M  10 31.65M   0      0  9.11M      0   00:33   00:03   00:30 10.54M 14 304.5M  14 42.85M   0      0  9.58M      0   00:31   00:04   00:27 10.71M 17 304.5M  17 54.05M   0      0  9.87M      0   00:30   00:05   00:25 10.80M 21 304.5M  21 65.24M   0      0 10.08M      0   00:30   00:06   00:24 11.19M 25 304.5M  25 76.45M   0      0 10.23M      0   00:29   00:07   00:22 11.19M 28 304.5M  28 87.65M   0      0 10.34M      0   00:29   00:08   00:21 11.19M 32 304.5M  32 98.84M   0      0 10.43M      0   00:29   00:09   00:20 11.19M 36 304.5M  36 110.0M   0      0 10.50M      0   00:28   00:10   00:18 11.19M 39 304.5M  39 121.2M   0      0 10.56M      0   00:28   00:11   00:17 11.19M 43 304.5M  43 132.4M   0      0 10.61M      0   00:28   00:12   00:16 11.19M 47 304.5M  47 143.6M   0      0 10.66M      0   00:28   00:13   00:15 11.19M 50 304.5M  50 154.8M   0      0 10.69M      0   00:28   00:14   00:14 11.19M 54 304.5M  54 166.0M   0      0 10.73M      0   00:28   00:15   00:13 11.19M 58 304.5M  58 177.2M   0      0 10.75M      0   00:28   00:16   00:12 11.19M 61 304.5M  61 188.4M   0      0 10.78M      0   00:28   00:17   00:11 11.19M 65 304.5M  65 199.6M   0      0 10.80M      0   00:28   00:18   00:10 11.19M 69 304.5M  69 210.8M   0      0 10.82M      0   00:28   00:19   00:09 11.19M 72 304.5M  72 221.7M   0      0 10.81M      0   00:28   00:20   00:08 11.07M 76 304.5M  76 232.6M   0      0 10.82M      0   00:28   00:21   00:07 11.02M 79 304.5M  79 243.6M   0      0 10.82M      0   00:28   00:22   00:06 10.98M 83 304.5M  83 254.8M   0      0 10.84M      0   00:28   00:23   00:05 10.97M 87 304.5M  87 265.9M   0      0 10.85M      0   00:28   00:24   00:04 10.97M 90 304.5M  90 277.1M   0      0 10.86M      0   00:28   00:25   00:03 11.08M 94 304.5M  94 288.2M   0      0 10.87M      0   00:28   00:26   00:02 11.10M 98 304.5M  98 299.4M   0      0 10.88M      0   00:27   00:27         11.15M100 304.5M 100 304.5M   0      0 10.89M      0   00:27   00:27         11.15M100 304.5M 100 304.5M   0      0 10.89M      0   00:27   00:27         11.15M100 304.5M 100 304.5M   0      0 10.89M      0   00:27   00:27         11.15M
+[CAMBIO] Instalando herramientas IA (codex claude) vía mise para 'alexsh'...
+mise by @jdx – installing 2 tools
+mise ░░░░░░░░░░░░░░░░ 0/2 · 3.0s
+  codex@0.173.0   downloading  3.0s  9.7/191.9 MB · 5.5 MB/s
+  claude@2.1.334  downloading  3.0s  9.8/189.8 MB · 5.8 MB/s
+mise █░░░░░░░░░░░░░░░ 0/2 · 6.0s
+  codex@0.173.0   downloading  6.0s  27.6/191.9 MB · 5.8 MB/s
+  claude@2.1.334  downloading  6.0s  27.2/189.8 MB · 5.8 MB/s
+mise ██░░░░░░░░░░░░░░ 0/2 · 9.0s
+  codex@0.173.0   downloading  9.0s  44.6/191.9 MB · 5.7 MB/s
+  claude@2.1.334  downloading  9.0s  45.4/189.8 MB · 5.9 MB/s
+mise ███░░░░░░░░░░░░░ 0/2 · 12.0s
+  codex@0.173.0   downloading  12.0s  63.0/191.9 MB · 5.8 MB/s
+  claude@2.1.334  downloading  12.0s  62.2/189.8 MB · 5.8 MB/s
+mise ████░░░░░░░░░░░░ 0/2 · 15.0s
+  codex@0.173.0   downloading  15.0s  80.0/191.9 MB · 5.8 MB/s
+  claude@2.1.334  downloading  15.0s  80.5/189.8 MB · 5.9 MB/s
+mise █████░░░░░░░░░░░ 0/2 · 18.0s
+  codex@0.173.0   downloading  18.0s  97.5/191.9 MB · 5.8 MB/s
+  claude@2.1.334  downloading  18.0s  98.1/189.8 MB · 5.9 MB/s
+mise ██████░░░░░░░░░░ 0/2 · 21.0s
+  codex@0.173.0   downloading  21.0s  115.7/191.9 MB · 5.9 MB/s
+  claude@2.1.334  downloading  21.0s  115.1/189.8 MB · 5.8 MB/s
+mise ███████░░░░░░░░░ 0/2 · 24.0s
+  codex@0.173.0   downloading  24.0s  133.4/191.9 MB · 5.9 MB/s
+  claude@2.1.334  downloading  24.0s  132.6/189.8 MB · 5.8 MB/s
+mise ████████░░░░░░░░ 0/2 · 27.0s
+  codex@0.173.0   downloading  27.0s  150.5/191.9 MB · 5.8 MB/s
+  claude@2.1.334  downloading  27.0s  150.7/189.8 MB · 5.9 MB/s
+mise █████████░░░░░░░ 0/2 · 30.0s
+  codex@0.173.0   downloading  30.0s  168.9/191.9 MB · 5.9 MB/s
+  claude@2.1.334  downloading  30.0s  167.5/189.8 MB · 5.8 MB/s
+mise ██████████░░░░░░ 0/2 · 33.0s
+  codex@0.173.0   downloading  33.0s  186.4/191.9 MB · 5.9 MB/s
+  claude@2.1.334  downloading  33.0s  185.2/189.8 MB · 5.8 MB/s
+mise █████████████░░░ 0/2 · 36.3s
+  codex@0.173.0   extracting  36.3s
+  claude@2.1.334  extracting  36.3s
+mise ✓ codex@0.173.0   37.0s  codex-package-x86_64-unknown-linux-musl.tar.gz
+mise ✓ claude@2.1.334  37.3s  claude-linux-x64.tar.gz
+mise ████████████████ 2/2 · installed 2 tools in 37.3s
+mise WARN  claude, codex installed but not activated — they are not in any config file.
+To install and activate, run:
+  mise use claude
+  mise use codex
+[CAMBIO] Aplicada configuración AI (Codex/Claude statuslines y pets) para 'alexsh':
+    Linked /home/alexsh/.codex/scripts/statusline.py
+    Linked /home/alexsh/.claude/settings.json
+    Linked /home/alexsh/.claude/scripts/statusline.sh
+    Created /home/alexsh/.codex/config.toml
+    Linked pet /home/alexsh/.codex/pets/codi
+    Linked pet /home/alexsh/.codex/pets/lumi
+    Linked pet /home/alexsh/.codex/pets/maomao
+    Linked pet /home/alexsh/.codex/pets/miyu
+    Linked pet /home/alexsh/.codex/pets/panda
+    Linked pet /home/alexsh/.codex/pets/pixel-duck
+[CAMBIO] Instalando /usr/local/bin/vpn (0755 root:root)...
+[CAMBIO] Instalando /etc/systemd/system/vpn-update.service (0644 root:root)...
+[CAMBIO] Instalando /etc/systemd/system/vpn-update.timer (0644 root:root)...
+[CAMBIO] Instalando /etc/polkit-1/rules.d/50-sing-box.rules (0644 root:root)...
+[CAMBIO] Creando /var/lib/sing-box (propietario sing-box:sing-box)...
+[CAMBIO] Habilitando e iniciando vpn-update.timer...
+Created symlink '/etc/systemd/system/timers.target.wants/vpn-update.timer' → '/etc/systemd/system/vpn-update.timer'.
+[✓] ya el tema SDDM Rice canónico está sincronizado en /usr/share/sddm/themes/rice.
+[✓] ya el usuario 'omarchy-test' cuenta con su configuración de Hyprland.
+
+[INFO] === [Capas 05 y 07] Suite Neovim Dual (/z/nvims) y Automatización forkhub ===
+[CAMBIO] Clonando robert-flo/rvim en /z/nvims/rvim...
+Cloning into '/z/nvims/rvim'...
+[CAMBIO] Clonando robert-flo/dotfiles-craftzdog (personal) en /z/nvims/dotfiles-craftzdog...
+Cloning into '/z/nvims/dotfiles-craftzdog'...
+[CAMBIO] Clonando 2KAbhishek/nvim2k en /z/nvims/nvim2k...
+Cloning into '/z/nvims/nvim2k'...
+[CAMBIO] Enlazando /z/nvims/cvim -> dotfiles-craftzdog/dot_config/nvim...
+[CAMBIO] Enlazando /z/nvims/2kvim -> nvim2k...
+[CAMBIO] Enlazando /z/nvims/nvim -> rvim...
+[CAMBIO] Instalando /usr/local/bin/nvim (0755 root:root)...
+[CAMBIO] Instalando /usr/local/bin/rvim (0755 root:root)...
+[CAMBIO] Instalando /usr/local/bin/cvim (0755 root:root)...
+[CAMBIO] Instalando /usr/local/bin/2kvim (0755 root:root)...
+[CAMBIO] Creando symlink /usr/local/bin/craftvim -> cvim...
+[CAMBIO] Instalando /usr/local/bin/forkhub (0755 root:root)...
+[CAMBIO] Instalando /etc/systemd/system/forkhub.service (0644 root:root)...
+[CAMBIO] Instalando /etc/systemd/system/forkhub.timer (0644 root:root)...
+[CAMBIO] Vinculando CLI global omarchy-onboard -> /home/omarchy/PJ-NIRI-rf-omarchy-workstation/scripts/omarchy-onboarding/onboard-machine.sh...
+[CAMBIO] Habilitando unidad systemd forkhub.timer...
+[CAMBIO] Habilitando unidad systemd z-perms.service...
+[CAMBIO] Habilitando unidad systemd z-perms.timer...
+[CAMBIO] Habilitando unidad systemd z-drive-perms.timer...
+[CAMBIO] Habilitando unidad systemd android-sdk-perms.timer...
+[CAMBIO] Habilitando unidad systemd android-projects-perms.timer...
+[CAMBIO] Habilitando unidad systemd rclone-gdrive-mount.service...
+[CAMBIO] Habilitando unidad systemd sync-tries-watcher.service...
+[CAMBIO] Habilitando unidad systemd sync-tries.timer...
+[CAMBIO] Habilitando unidad systemd sync-vaughan.timer...
+[CAMBIO] Habilitando unidad systemd sync-idalia.timer...
+[CAMBIO] Habilitando unidad systemd sync-uploads-gracie.timer...
+[CAMBIO] Habilitando unidad systemd sandbox-btrfs-boot-reset.service...
+
+==========================================================================
+Cambios aplicados en capas 01-07: 39
+[✓] Convergencia integral de la estación de trabajo completada exitosamente.
+
+[1;36m┌─────────────────────────────────────────────────────────────────────────┐[0m
+[1;36m│[0m  [1;32m🎉 ESTACIÓN CONVERGIDA Y LISTA PARA USAR[0m                               [1;36m│[0m
+[1;36m│[0m                                                                         [1;36m│[0m
+[1;36m│[0m  • [1mAcceso Instantáneo Cloud:[0m ~/Cloud (FUSE activo, 0 bytes en disco)    [1;36m│[0m
+[1;36m│[0m  • [1mRéplicas Offline Locales:[0m Para sembrar y sincronizar con seguridad:   [1;36m│[0m
+[1;36m│[0m    ➔  [1;33mmake sync[0m                                                          [1;36m│[0m
+[1;36m└─────────────────────────────────────────────────────────────────────────┘[0m
+==========================================================================
