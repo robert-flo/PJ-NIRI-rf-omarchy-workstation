@@ -390,7 +390,10 @@ if [[ "$SKIP_BUILDS" == false ]]; then
       # Etapa 1: retirar solo las librerías estables instaladas que colisionan con -git
       stable_conflicts=()
       for spkg in hyprutils hyprlang hyprgraphics hyprcursor aquamarine hyprland-guiutils hyprwire hyprtoolkit; do
-        if pacman -Qq "$spkg" >/dev/null 2>&1; then
+        # `pacman -Qq` también resuelve Provides (p. ej. hyprutils imprime
+        # hyprutils-git). Solo se retira el paquete realmente instalado, no
+        # el nombre estable cuando proviene una variante -git.
+        if pacman -Qq "$spkg" 2>/dev/null | grep -qx "$spkg"; then
           stable_conflicts+=("$spkg")
         fi
       done
@@ -408,7 +411,7 @@ if [[ "$SKIP_BUILDS" == false ]]; then
 
       # Etapa 2: reemplazar hyprland y hyprlock estables por sus variantes -git
       for core_pkg in hyprland hyprlock; do
-        if pacman -Qq "$core_pkg" >/dev/null 2>&1; then
+        if pacman -Qq "$core_pkg" 2>/dev/null | grep -qx "$core_pkg"; then
           pacman -Rdd --noconfirm "$core_pkg"
         fi
       done
@@ -421,7 +424,7 @@ if [[ "$SKIP_BUILDS" == false ]]; then
         cp "${TITLEBARS_PKGBUILD_DIR}/PKGBUILD" "$tmp_tb/PKGBUILD"
         chown -R "${AUR_BUILDER}:$(id -gn "$AUR_BUILDER")" "$tmp_tb"
         sudo -u "$AUR_BUILDER" -H bash -c "cd '$tmp_tb' && makepkg -sf --noconfirm"
-        if pacman -Qq omarchy-hyprland-titlebars >/dev/null 2>&1; then
+        if pacman -Qq omarchy-hyprland-titlebars 2>/dev/null | grep -qx omarchy-hyprland-titlebars; then
           pacman -Rdd --noconfirm omarchy-hyprland-titlebars
         fi
         pacman -U --noconfirm "$tmp_tb"/omarchy-hyprland-titlebars-git-*.pkg.tar.zst
