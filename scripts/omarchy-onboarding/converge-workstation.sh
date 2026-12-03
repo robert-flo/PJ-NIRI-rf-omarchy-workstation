@@ -52,7 +52,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --only-user)
       if [[ $# -lt 2 || -z "${2:-}" || "$2" == -* ]]; then
-        echo "Error: --only-user requiere un nombre de usuario (ej. --only-user niri)." >&2
+        echo "Error: --only-user requiere uno o más usuarios separados por coma (ej. --only-user niri,niri-classic)." >&2
         exit 2
       fi
       ONLY_USER="$2"
@@ -68,8 +68,8 @@ Opciones:
   --skip-builds          Omite la compilación pesada de niri-edge / quickshell (Clavis)
   --unlock-secrets       Fuerza el desbloqueo interactivo del paquete de secretos (age)
   --non-interactive, -y  Ejecución desatendida sin prompts (hereda credenciales del admin)
-  --only-user <user>     Converge todas las capas (01-07) con paridad 100% pero creando y
-                         aprovisionando un único perfil de escritorio (ej. --only-user niri)
+  --only-user <u1[,u2]>  Converge todas las capas (01-07) con paridad 100% pero creando y
+                         aprovisionando solo los perfiles indicados (ej. --only-user niri,niri-classic)
   -h, --help             Muestra esta ayuda
 EOF
       exit 0
@@ -167,17 +167,44 @@ install_sys_file() {
 echo ""
 log_info "=== [Capa 01] Core del Sistema: Sudoers, Intel i915, Usuarios y SDDM ==="
 
+ONLY_USERS=()
+if [[ -n "$ONLY_USER" ]]; then
+  IFS=',' read -r -a ONLY_USERS <<< "$ONLY_USER"
+fi
+
 should_manage_user() {
-  [[ -z "$ONLY_USER" || "$ONLY_USER" == "$1" ]]
+  local target="$1"
+  if [[ ${#ONLY_USERS[@]} -eq 0 ]]; then
+    return 0
+  fi
+  local u
+  for u in "${ONLY_USERS[@]}"; do
+    [[ "$u" == "$target" ]] && return 0
+  done
+  return 1
+}
+
+should_manage_prefix() {
+  local prefix="$1"
+  if [[ ${#ONLY_USERS[@]} -eq 0 ]]; then
+    return 0
+  fi
+  local u
+  for u in "${ONLY_USERS[@]}"; do
+    [[ "$u" == "${prefix}"* ]] && return 0
+  done
+  return 1
 }
 
 # 1.1 Sudoers infalible (00-omarchy-wheel + 04_* + zz_04_* + sddm-rice + vpn + zz_04_<admin>)
 install_sys_file "/etc/sudoers.d/00-omarchy-wheel" "0440" "root:root"
-if [[ -n "$ONLY_USER" ]]; then
-  install_sys_file "/etc/sudoers.d/04_${ONLY_USER}" "0440" "root:root"
-  install_sys_file "/etc/sudoers.d/zz_04_${ONLY_USER}" "0440" "root:root"
+if [[ ${#ONLY_USERS[@]} -gt 0 ]]; then
+  for ou in "${ONLY_USERS[@]}"; do
+    install_sys_file "/etc/sudoers.d/04_${ou}" "0440" "root:root"
+    install_sys_file "/etc/sudoers.d/zz_04_${ou}" "0440" "root:root"
+  done
   install_sys_file "/etc/sudoers.d/sddm-rice" "0440" "root:root"
-  if [[ "$ONLY_USER" == "alexsh" ]]; then
+  if should_manage_user "alexsh"; then
     install_sys_file "/etc/sudoers.d/vpn" "0440" "root:root"
   fi
 else
@@ -241,9 +268,9 @@ if ! getent group adbusers >/dev/null 2>&1; then
   run groupadd -f adbusers
 fi
 
-if [[ -n "$ONLY_USER" ]]; then
-  WORKSTATION_USERS=("$ONLY_USER")
-  PASSWD_CHECK_USERS=("$ONLY_USER")
+if [[ ${#ONLY_USERS[@]} -gt 0 ]]; then
+  WORKSTATION_USERS=("${ONLY_USERS[@]}")
+  PASSWD_CHECK_USERS=("${ONLY_USERS[@]}")
 else
   WORKSTATION_USERS=("niri" "niri-classic" "niri-upstream" "niri-test" "nyxuri" "nyxuri-test" "nyxuri-legacy" "omarchy-test" "hyde" "alexsh")
   PASSWD_CHECK_USERS=("${WORKSTATION_USERS[@]}" guest sandbox)
@@ -357,7 +384,7 @@ done
 log_ok "[✓] ya los perfiles multi-usuario (${WORKSTATION_USERS[*]}) están aprovisionados."
 
 # 1.4 Usuarios Amnésicos (guest UID 1007 y sandbox UID 1008) y Plantilla /etc/amnesic-skel
-if [[ -z "$ONLY_USER" || "$ONLY_USER" == "guest" || "$ONLY_USER" == "sandbox" ]]; then
+if should_manage_user "guest" || should_manage_user "sandbox"; then
 install_sys_file "/etc/pam.d/su" "0644" "root:root"
 install_sys_file "/etc/pam.d/system-login" "0644" "root:root"
 install_sys_file "/etc/ufw/before.rules" "0640" "root:root"
@@ -789,11 +816,15 @@ clone_or_update_fork() {
 
 # 4.1 - 4.4 Core Niri Edge, key-cli, Clavis Shell (/usr), prompts y MacTahoe
 # Delegado a install-clavis.sh (--skip-chezmoi para que Capa 4.6 corra Chezmoi completo con todos los hooks)
-if [[ -z "$ONLY_USER" || "$ONLY_USER" == niri* ]] && [[ -x "${SCRIPT_DIR}/install-clavis.sh" ]]; then
+if should_manage_prefix "niri" && [[ -x "${SCRIPT_DIR}/install-clavis.sh" ]]; then
   clavis_args=(--embedded --skip-chezmoi)
   [[ "$DRY_RUN" == true ]] && clavis_args+=(--dry-run)
   [[ "$SKIP_BUILDS" == true ]] && clavis_args+=(--skip-builds)
-  [[ -n "$ONLY_USER" ]] && clavis_args+=(--user "$ONLY_USER")
+  if should_manage_user "niri"; then
+    clavis_args+=(--user niri)
+  elif [[ ${#ONLY_USERS[@]} -gt 0 ]]; then
+    clavis_args+=(--user "${ONLY_USERS[0]}")
+  fi
   INVOKING_USER="$INVOKING_USER" BUILD_DIR="$BUILD_DIR" bash "${SCRIPT_DIR}/install-clavis.sh" "${clavis_args[@]}"
 fi
 
@@ -868,7 +899,7 @@ if [[ "$SKIP_BUILDS" == false ]]; then
 fi
 
 # 4.5 Nyxuri Engine (Edge + Stable) y scripts de actualización
-if [[ -z "$ONLY_USER" || "$ONLY_USER" == nyxuri* ]]; then
+if should_manage_prefix "nyxuri"; then
   clone_or_update_fork "nyxuri" "https://github.com/robert-flo/PJ-NIRI-fo-nyxuri.git" "personal" "https://github.com/ech678/Nyxuri.git" || true
   if [[ ! -d "$BUILD_DIR/nyxuri-stable/.git" ]]; then
     log_change "[CAMBIO] Clonando nyxuri-stable (v3.1.0) en $BUILD_DIR/nyxuri-stable..."
@@ -922,11 +953,13 @@ else
 fi
 
 # 4.6 Despliegue Unificado de Dotfiles vía Chezmoi (Single Source of Truth, con todos los hooks run_*)
-if [[ -n "$ONLY_USER" ]]; then
+if [[ ${#ONLY_USERS[@]} -gt 0 ]]; then
   DOTFILES_USERS=("$INVOKING_USER")
-  if [[ "$ONLY_USER" != "$INVOKING_USER" && "$ONLY_USER" != "alexsh" ]]; then
-    DOTFILES_USERS+=("$ONLY_USER")
-  fi
+  for ou in "${ONLY_USERS[@]}"; do
+    if [[ "$ou" != "$INVOKING_USER" && "$ou" != "alexsh" ]]; then
+      DOTFILES_USERS+=("$ou")
+    fi
+  done
 else
   DOTFILES_USERS=("$INVOKING_USER" niri niri-classic niri-upstream niri-test omarchy-test nyxuri nyxuri-test)
 fi
@@ -976,21 +1009,58 @@ done
 
 CLAVIS_POST_USERS=()
 should_manage_user "niri" && CLAVIS_POST_USERS+=(niri)
+should_manage_user "niri-classic" && CLAVIS_POST_USERS+=(niri-classic)
 should_manage_user "niri-test" && CLAVIS_POST_USERS+=(niri-test)
 for clavis_u in "${CLAVIS_POST_USERS[@]}"; do
   if id "$clavis_u" >/dev/null 2>&1; then
     u_home="$(getent passwd "$clavis_u" | cut -d: -f6)"
     u_uid="$(id -u "$clavis_u")"
 
+    # En niri-classic, apuntar clavis-shell.service y environment.d al binario/QML aislado en /opt/clavis-classic (rama personal-classic)
+    if [[ "$clavis_u" == "niri-classic" ]]; then
+      classic_dropin="$u_home/.config/systemd/user/clavis-shell.service.d/10-classic.conf"
+      classic_env="$u_home/.config/environment.d/10-clavis-classic.conf"
+      classic_dropin_body='[Service]
+Environment="QML2_IMPORT_PATH=/opt/clavis-classic/lib/qt6/qml:/usr/lib/qt6/qml"
+Environment="XDG_CONFIG_DIRS=/opt/clavis-classic/share:/etc/xdg"'
+      classic_env_body='QML2_IMPORT_PATH=/opt/clavis-classic/lib/qt6/qml:/usr/lib/qt6/qml
+XDG_CONFIG_DIRS=/opt/clavis-classic/share:/etc/xdg'
+
+      if [[ ! -f "$classic_dropin" ]] || [[ "$(cat "$classic_dropin" 2>/dev/null || true)" != "$classic_dropin_body" ]]; then
+        log_change "[CAMBIO] Configurando drop-in systemd /opt/clavis-classic (personal-classic) para 'niri-classic'..."
+        CHANGES=$((CHANGES + 1))
+        if [[ "$DRY_RUN" == false ]]; then
+          sudo -u "$clavis_u" -H mkdir -p "$(dirname "$classic_dropin")"
+          printf '%s\n' "$classic_dropin_body" > "$classic_dropin"
+          chown "$clavis_u:$clavis_u" "$classic_dropin"
+          chmod 0644 "$classic_dropin"
+        fi
+      fi
+      if [[ ! -f "$classic_env" ]] || [[ "$(cat "$classic_env" 2>/dev/null || true)" != "$classic_env_body" ]]; then
+        log_change "[CAMBIO] Configurando environment.d /opt/clavis-classic (personal-classic) para 'niri-classic'..."
+        CHANGES=$((CHANGES + 1))
+        if [[ "$DRY_RUN" == false ]]; then
+          sudo -u "$clavis_u" -H mkdir -p "$(dirname "$classic_env")"
+          printf '%s\n' "$classic_env_body" > "$classic_env"
+          chown "$clavis_u:$clavis_u" "$classic_env"
+          chmod 0644 "$classic_env"
+        fi
+      fi
+    fi
+
     # Garantizar paleta Matugen (colors.json) según el modo ("light") y fondo configurado
-    if [[ ! -f "$u_home/.local/share/clavis/profiles/default/generated/clavis/colors.json" && -f "$u_home/.config/clavis/config.json" && -x /etc/xdg/quickshell/clavis/scripts/theme/generate_matugen_colors.sh ]]; then
+    matugen_script="/etc/xdg/quickshell/clavis/scripts/theme/generate_matugen_colors.sh"
+    if [[ "$clavis_u" == "niri-classic" && -x /opt/clavis-classic/share/quickshell/clavis/scripts/theme/generate_matugen_colors.sh ]]; then
+      matugen_script="/opt/clavis-classic/share/quickshell/clavis/scripts/theme/generate_matugen_colors.sh"
+    fi
+    if [[ ! -f "$u_home/.local/share/clavis/profiles/default/generated/clavis/colors.json" && -f "$u_home/.config/clavis/config.json" && -x "$matugen_script" ]]; then
       log_change "[CAMBIO] Generando paleta de tema Matugen (colors.json) para '$clavis_u'..."
       CHANGES=$((CHANGES + 1))
       if [[ "$DRY_RUN" == false ]]; then
         wp_path="$(grep -oP '"path":\s*"\K[^"]+' "$u_home/.config/clavis/config.json" | head -n1 || echo "")"
         wp_mode="$(grep -oP '"mode":\s*"\K[^"]+' "$u_home/.config/clavis/config.json" | head -n1 || echo "light")"
         if [[ -f "$wp_path" ]]; then
-          sudo -u "$clavis_u" env HOME="$u_home" /etc/xdg/quickshell/clavis/scripts/theme/generate_matugen_colors.sh \
+          sudo -u "$clavis_u" env HOME="$u_home" "$matugen_script" \
             --image "$wp_path" --mode "$wp_mode" \
             --templates fcitx5_theme,fcitx5_panel,fcitx5_highlight,fcitx5_radio,fcitx5_arrow,clavis_fish,niri_focus_ring,btop,cava,kitty,yazi >/dev/null 2>&1 || true
         fi
@@ -1002,7 +1072,9 @@ for clavis_u in "${CLAVIS_POST_USERS[@]}"; do
     # Generación y migración de outputs de pantalla para Clavis (clavis/outputs.kdl)
     # Clavis solo permite editar pantallas definidas en clavis/outputs.kdl.
     # outputs.kdl se reserva para anulaciones manuales estáticas sin gestión gráfica.
-    mkdir -p "$u_home/.config/niri/clavis"
+    if [[ "$DRY_RUN" == false ]]; then
+      sudo -u "$clavis_u" -H mkdir -p "$u_home/.config/niri/clavis"
+    fi
     active_conn="$(for p in /sys/class/drm/card*-*/status; do if [[ "$(cat "$p" 2>/dev/null)" == "connected" ]]; then basename "$(dirname "$p")" | sed 's/^card[0-9]*-//'; break; fi; done)"
 
     # Migrar bloque heredado si existe en outputs.kdl y clavis/outputs.kdl carece de él

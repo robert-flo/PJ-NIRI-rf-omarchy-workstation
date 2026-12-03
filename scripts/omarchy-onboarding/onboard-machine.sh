@@ -158,8 +158,8 @@ Opciones Adicionales:
   --users "<u1 u2...>"  Lista adicional de usuarios a verificar/aprovisionar
                         - En PADRE: verifica existencia y pertenencia al grupo wheel
                         - En HIJA: aprovisiona el entorno de cada usuario con omarchy provision
-  --only-user <user>    Con --full, converge todas las capas (01-07) con paridad 100%
-                        pero creando y aprovisionando un único perfil de escritorio (ej. niri)
+  --only-user <u1[,u2]> Con --full, converge todas las capas (01-07) con paridad 100%
+                        pero creando y aprovisionando solo el o los perfiles indicados (ej. niri,niri-classic)
   --skip-fork-sync      Omite la auditoría y sincronización previa de forks contra upstream
   -n, --dry-run         Simulación: audita y muestra acciones sin modificar el sistema
   -h, --help            Muestra esta ayuda
@@ -808,9 +808,9 @@ if [[ "$ROLE" == "padre" ]]; then
     log_change "[CAMBIO] Inicializando ecosistema pj en clon nuevo mediante './pj listo'..."
     CHANGES=$((CHANGES + 1))
     if [[ $EUID -eq 0 && -n "${SUDO_USER:-}" ]]; then
-      run sudo -u "$SUDO_USER" bash -c "cd '$WORKSPACE_DIR' && ./pj listo"
+      run sudo -u "$SUDO_USER" bash -c "cd '$WORKSPACE_DIR' && ./pj listo </dev/null"
     else
-      run bash -c "cd '$WORKSPACE_DIR' && ./pj listo"
+      run bash -c "cd '$WORKSPACE_DIR' && ./pj listo </dev/null"
     fi
   else
     # Fallback converge: parsear proyecto.yml con awk/sed sin dependencia de yq
@@ -1010,9 +1010,19 @@ if [[ "$ROLE" == "padre" ]]; then
   done
 
   # 2.8 Enlaces simbólicos en $ZROOT/
+  # Soporta tanto clones directos bajo $WORKSPACE_DIR como worktrees gestionados en /z-home-repos/repos/
+  FO_OMARCHY_TARGET="$WORKSPACE_DIR/fo-omarchy"
+  if [[ ! -e "$FO_OMARCHY_TARGET" && -d "/z-home-repos/repos/omarchy/personal" ]]; then
+    FO_OMARCHY_TARGET="/z-home-repos/repos/omarchy/personal"
+  fi
+  FORK_DOCS_TARGET="$WORKSPACE_DIR/rf-fork-docs"
+  if [[ ! -e "$FORK_DOCS_TARGET" && -d "/z-home-repos/repos/fork-docs/main" ]]; then
+    FORK_DOCS_TARGET="/z-home-repos/repos/fork-docs/main"
+  fi
+
   SYMLINKS=(
-    "${ZROOT}/fo-omarchy:$WORKSPACE_DIR/fo-omarchy"
-    "${ZROOT}/fork-docs:$WORKSPACE_DIR/rf-fork-docs"
+    "${ZROOT}/fo-omarchy:${FO_OMARCHY_TARGET}"
+    "${ZROOT}/fork-docs:${FORK_DOCS_TARGET}"
   )
 
   for pair in "${SYMLINKS[@]}"; do

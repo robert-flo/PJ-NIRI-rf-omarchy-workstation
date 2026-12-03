@@ -15,8 +15,8 @@ install-hija: ## [Instalación] Instalación integral completa en Modo HIJA (Ful
 install-alexsh: ## [Instalación] Instala o converge únicamente el perfil alexsh (quickshell-dots completo)
 	$(EXEC) sudo ./scripts/omarchy-onboarding/install-alexsh.sh
 
-install-clavis: ## [Instalación] Instalación integral completa (paridad 100% con make install) para el usuario único niri (Clavis)
-	$(EXEC) sudo ./scripts/omarchy-onboarding/onboard-machine.sh --padre --full --only-user niri
+install-clavis: ## [Instalación] Instalación integral completa (paridad 100% con make install) para niri (personal) y niri-classic (personal-classic)
+	$(EXEC) sudo ./scripts/omarchy-onboarding/onboard-machine.sh --padre --full --only-user niri,niri-classic
 
 install-clavis-fast: ## [Instalación] Instala o converge solo el escritorio gráfico Clavis + Niri para el usuario niri (rápido)
 	$(EXEC) sudo ./scripts/omarchy-onboarding/install-clavis.sh
