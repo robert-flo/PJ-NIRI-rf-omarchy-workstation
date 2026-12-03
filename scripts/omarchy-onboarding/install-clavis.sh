@@ -874,7 +874,7 @@ install_sys_file "/usr/local/bin/update-niri-desktop.sh" "0755" "root:root"
 install_sys_file "/etc/systemd/system/niri-update.service" "0644" "root:root"
 install_sys_file "/etc/systemd/system/niri-update.timer" "0644" "root:root"
 
-for fk_name in niri-edge.conf key-cli.conf quickshell.conf clavis-fish-theme.conf my_zsh_prompt.conf wallpaper-clavis.conf; do
+for fk_name in niri-edge.conf key-cli.conf quickshell.conf clavis-fish-theme.conf my_zsh_prompt.conf; do
   install_sys_file "/etc/forkhub/repos.d/${fk_name}" "0664" "root:wheel"
 done
 
