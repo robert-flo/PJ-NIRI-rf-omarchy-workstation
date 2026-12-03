@@ -1124,19 +1124,25 @@ for du in "${DOTFILES_USERS[@]}"; do
           [[ -d "$du_home/.local" ]] && chown -R "$du:$du" "$du_home/.local"
         fi
       fi
-      raw_diff="$(sudo -u "$du" -H chezmoi diff --source=/z/rf-dotfiles 2>/dev/null || true)"
-      diff_count=$(echo "$raw_diff" | grep -c '^diff ' || true)
-      diff_count="$(echo "$diff_count" | tr -dc '0-9')"
-      diff_count="${diff_count:-0}"
+      # `chezmoi status` marca los run_* como `R`. No son drift de archivos:
+      # se ejecutan en cada apply por diseño (p. ej. reinyectar statuslines).
+      chezmoi_status="$(sudo -u "$du" -H chezmoi status --source=/z/rf-dotfiles 2>/dev/null || true)"
+      file_count=$(printf '%s\n' "$chezmoi_status" | awk 'NF && $1 != "R" {n++} END {print n+0}')
+      script_count=$(printf '%s\n' "$chezmoi_status" | awk '$1 == "R" {n++} END {print n+0}')
       if [[ "$DRY_RUN" == true ]]; then
-        if [[ "$diff_count" -gt 0 ]]; then
-          log_change "[CAMBIO] [DRY-RUN] Usuario '$du' tiene $diff_count archivos con diferencias pendientes en chezmoi."
+        if [[ "$file_count" -gt 0 ]]; then
+          log_change "[CAMBIO] [DRY-RUN] Usuario '$du' tiene $file_count entradas con diferencias reales en Chezmoi."
           CHANGES=$((CHANGES + 1))
         else
           log_ok "[✓] ya los dotfiles de '$du' están sincronizados con Chezmoi."
         fi
       else
-        if [[ "$diff_count" -gt 0 || ! -f "$du_home/.config/lazygit/config.yml" ]]; then
+        du_uid="$(id -u "$du")"
+        chezmoi_env=(XDG_RUNTIME_DIR="/run/user/${du_uid}")
+        if [[ -S "/run/user/${du_uid}/bus" ]]; then
+          chezmoi_env+=(DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${du_uid}/bus")
+        fi
+        if [[ "$file_count" -gt 0 || ! -f "$du_home/.config/lazygit/config.yml" ]]; then
           log_change "[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para '$du'..."
           CHANGES=$((CHANGES + 1))
           # Limpieza de directorios obsoletos y migración de video a enlace simbólico
@@ -1159,16 +1165,14 @@ for du in "${DOTFILES_USERS[@]}"; do
               fi
               ;;
           esac
-          # Los hooks de chezmoi usan `systemctl --user` y gsettings. sudo -H
-          # no define el bus de sesión, así que se pasa el runtime dir del
-          # usuario cuando existe para que no fallen con
-          # "Failed to connect to user scope bus via local transport".
-          du_uid="$(id -u "$du")"
-          chezmoi_env=(XDG_RUNTIME_DIR="/run/user/${du_uid}")
-          if [[ -S "/run/user/${du_uid}/bus" ]]; then
-            chezmoi_env+=(DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${du_uid}/bus")
-          fi
+          # Los hooks de chezmoi usan `systemctl --user` y gsettings; el
+          # entorno de sesión ya se preparó arriba.
           sudo -u "$du" -H env "${chezmoi_env[@]}" chezmoi apply --source=/z/rf-dotfiles --force || true
+        elif [[ "$script_count" -gt 0 ]]; then
+          # Sin drift real, pero los run_* deben seguir ejecutándose (son los
+          # que reinyectan statuslines y garantizan servicios). No cuentan
+          # como cambios porque son idempotentes.
+          sudo -u "$du" -H env "${chezmoi_env[@]}" chezmoi apply --include=scripts --source=/z/rf-dotfiles --force || true
         else
           log_ok "[✓] ya los dotfiles de '$du' están sincronizados con /z/rf-dotfiles."
         fi
