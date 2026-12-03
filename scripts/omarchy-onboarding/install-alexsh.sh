@@ -732,16 +732,19 @@ if getent passwd sing-box >/dev/null 2>&1; then
   fi
 fi
 
-if [[ "$DRY_RUN" == false ]]; then
-  if ! systemctl is-enabled --quiet vpn-update.timer 2>/dev/null || ! systemctl is-active --quiet vpn-update.timer 2>/dev/null; then
-    log_change "[CAMBIO] Habilitando e iniciando vpn-update.timer..."
-    CHANGES=$((CHANGES + 1))
-    systemctl daemon-reload
-    systemctl enable --now vpn-update.timer
-  else
-    log_ok "[✓] ya vpn-update.timer está habilitado y activo."
-  fi
-fi
+# NOTA: vpn-update.timer queda deshabilitado a propósito hasta que exista una
+# suscripción configurada (`vpn sub add URL`). Sin suscripción, vpn-update.service
+# falla cada 6 horas con "no subscription". Al configurarla, descomentar.
+# if [[ "$DRY_RUN" == false ]]; then
+#   if ! systemctl is-enabled --quiet vpn-update.timer 2>/dev/null || ! systemctl is-active --quiet vpn-update.timer 2>/dev/null; then
+#     log_change "[CAMBIO] Habilitando e iniciando vpn-update.timer..."
+#     CHANGES=$((CHANGES + 1))
+#     systemctl daemon-reload
+#     systemctl enable --now vpn-update.timer
+#   else
+#     log_ok "[✓] ya vpn-update.timer está habilitado y activo."
+#   fi
+# fi
 
 # 6.3 SDDM Rice canónico (desactivar autologin, configs, helper sddm-rice-sync y tema)
 if [[ -f /etc/sddm.conf.d/autologin.conf ]]; then

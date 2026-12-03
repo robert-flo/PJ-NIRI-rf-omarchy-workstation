@@ -1523,7 +1523,9 @@ if [[ "$DRY_RUN" == false ]]; then
     rclone-gdrive-mount.service sync-tries-watcher.service
     sync-tries.timer sync-vaughan.timer sync-idalia.timer sync-uploads-gracie.timer
   )
-  should_manage_user "alexsh" && SYSTEMD_UNITS+=(vpn-update.timer)
+  # vpn-update.timer deshabilitado a propósito hasta configurar una suscripción
+  # (`vpn sub add URL`); sin ella el servicio falla cada 6 h. Descomentar al configurarla.
+  # should_manage_user "alexsh" && SYSTEMD_UNITS+=(vpn-update.timer)
   should_manage_user "sandbox" && SYSTEMD_UNITS+=(sandbox-btrfs-boot-reset.service)
   for unit_en in "${SYSTEMD_UNITS[@]}"; do
     if ! systemctl is-enabled --quiet "$unit_en" 2>/dev/null; then
