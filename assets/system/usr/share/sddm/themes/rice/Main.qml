@@ -29,6 +29,28 @@ Rectangle {
     property int userIndex: Math.max(0, userModel.lastIndex)
     property int sessionIndex: Math.max(0, sessionModel.lastIndex)
     property var sessions: []
+    // SDDM recuerda la última sesión de forma global: con perfiles
+    // heterogéneos puede preseleccionar la sesión equivocada (p. ej. Niri
+    // para alexsh, que solo tiene Hyprland). Se ajusta al elegir usuario,
+    // sin impedir el override manual con click o Up/Down.
+    readonly property var preferredSessions: ({
+        "alexsh": "Hyprland",
+        "niri": "Niri",
+        "niri-classic": "Niri",
+        "niri-test": "Niri",
+        "niri-upstream": "Niri",
+        "sura": "Niri"
+    })
+    function syncSessionToUser() {
+        const pref = preferredSessions[userName];
+        if (!pref || sessions.length === 0) return;
+        const want = pref.toLowerCase();
+        let i = sessions.findIndex(s => s.toLowerCase() === want);
+        if (i < 0) i = sessions.findIndex(s => s.toLowerCase().startsWith(want));
+        if (i >= 0) sessionIndex = i;
+    }
+    onUserNameChanged: syncSessionToUser()
+    onSessionsChanged: syncSessionToUser()
     readonly property var user: users[userIndex] ?? { name: userModel.lastUser, realName: "" }
     readonly property string userName: user.name
     readonly property bool caps: keyboard.capsLock
