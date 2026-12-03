@@ -783,6 +783,19 @@ EOF
     fi
   fi
 
+  # config.kdl incluye clavis/outputs.kdl de forma no opcional; si el usuario
+  # aún no lo tiene (primera convergencia), niri validate falla. Se crea vacío
+  # y converge-workstation.sh lo poblará con la salida activa.
+  if [[ "$DRY_RUN" == false && -f "${TARGET_HOME}/.config/niri/config.kdl" ]] \
+     && grep -q 'clavis/outputs.kdl' "${TARGET_HOME}/.config/niri/config.kdl" \
+     && [[ ! -f "${TARGET_HOME}/.config/niri/clavis/outputs.kdl" ]]; then
+    log_change "[CAMBIO] Creando clavis/outputs.kdl para '${TARGET_USER}'..."
+    CHANGES=$((CHANGES + 1))
+    mkdir -p "${TARGET_HOME}/.config/niri/clavis"
+    printf '// Managed by Clavis.\n' > "${TARGET_HOME}/.config/niri/clavis/outputs.kdl"
+    chown -R "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.config/niri/clavis"
+  fi
+
   # Ejecutar postinstall de Clavis tras asegurar clavis/outputs.kdl (solo cuando Chezmoi aplicó cambios)
   if [[ "$DRY_RUN" == false && "$chezmoi_applied" == true && -x "${TARGET_HOME}/.local/bin/niri-dotfiles-postinstall" ]]; then
     sudo -u "$TARGET_USER" -H "${TARGET_HOME}/.local/bin/niri-dotfiles-postinstall" || true

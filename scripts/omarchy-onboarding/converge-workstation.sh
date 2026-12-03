@@ -1096,7 +1096,29 @@ for du in "${DOTFILES_USERS[@]}"; do
           if [[ -e "$du_home/.local/share/clavis/wallpapers/favorites" || -L "$du_home/.local/share/clavis/wallpapers/favorites" ]]; then
             rm -rf "$du_home/.local/share/clavis/wallpapers/favorites"
           fi
-          sudo -u "$du" -H chezmoi apply --source=/z/rf-dotfiles --force || true
+          # config.kdl incluye clavis/outputs.kdl de forma no opcional. En la
+          # primera convergencia de un usuario ese archivo aún no existe y el
+          # hook de chezmoi (niri-dotfiles-postinstall) falla al validar. Se
+          # crea vacío aquí; Capa 04 lo rellena luego con la salida activa.
+          case "$du" in
+            niri|niri-classic|niri-test|niri-upstream|sura)
+              if [[ ! -f "$du_home/.config/niri/clavis/outputs.kdl" ]]; then
+                mkdir -p "$du_home/.config/niri/clavis"
+                printf '// Managed by Clavis.\n' > "$du_home/.config/niri/clavis/outputs.kdl"
+                chown -R "$du:$du" "$du_home/.config/niri/clavis"
+              fi
+              ;;
+          esac
+          # Los hooks de chezmoi usan `systemctl --user` y gsettings. sudo -H
+          # no define el bus de sesión, así que se pasa el runtime dir del
+          # usuario cuando existe para que no fallen con
+          # "Failed to connect to user scope bus via local transport".
+          du_uid="$(id -u "$du")"
+          chezmoi_env=(XDG_RUNTIME_DIR="/run/user/${du_uid}")
+          if [[ -S "/run/user/${du_uid}/bus" ]]; then
+            chezmoi_env+=(DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${du_uid}/bus")
+          fi
+          sudo -u "$du" -H env "${chezmoi_env[@]}" chezmoi apply --source=/z/rf-dotfiles --force || true
         else
           log_ok "[✓] ya los dotfiles de '$du' están sincronizados con /z/rf-dotfiles."
         fi
