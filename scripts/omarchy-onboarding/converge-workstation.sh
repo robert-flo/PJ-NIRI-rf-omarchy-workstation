@@ -1496,6 +1496,14 @@ for fk_conf in "$REPO_ROOT"/scripts/forkhub/repos.d/*.conf; do
   install_sys_file "/etc/forkhub/repos.d/$(basename "$fk_conf")" "0664" "root:wheel"
 done
 
+# Definición retirada: el fork de wallpapers de Clavis ya no existe y no tiene
+# consumidores. Se borra de la flota para que la auditoría no falle al compararlo.
+if [[ -e /etc/forkhub/repos.d/wallpaper-clavis.conf ]]; then
+  log_change "[CAMBIO] Retirando definición obsoleta /etc/forkhub/repos.d/wallpaper-clavis.conf..."
+  CHANGES=$((CHANGES + 1))
+  run rm -f /etc/forkhub/repos.d/wallpaper-clavis.conf
+fi
+
 # CLI global para onboarding y convergencia
 if [[ ! -e /usr/local/bin/omarchy-onboard ]]; then
   log_change "[CAMBIO] Vinculando CLI global omarchy-onboard -> $REPO_ROOT/scripts/omarchy-onboarding/onboard-machine.sh..."
