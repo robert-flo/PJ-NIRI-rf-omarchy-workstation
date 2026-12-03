@@ -23,6 +23,15 @@
 
 set -euo pipefail
 
+# /tmp es un tmpfs pequeño en esta estación. Clones y builds grandes pueden
+# llenarlo; se prefiere /zt/.tmp (disco real) cuando existe.
+if [[ -z "${TMPDIR:-}" || "${TMPDIR}" == "/tmp" ]]; then
+  RF_TMP_ROOT="${RF_TMP_ROOT:-/zt/.tmp}"
+  if mkdir -p "$RF_TMP_ROOT" 2>/dev/null && [[ -w "$RF_TMP_ROOT" ]]; then
+    export TMPDIR="$RF_TMP_ROOT"
+  fi
+fi
+
 # ------------------------------------------------------------------------------
 # Configuración y Variables Globales (con soporte para testing / contenedores)
 # ------------------------------------------------------------------------------
