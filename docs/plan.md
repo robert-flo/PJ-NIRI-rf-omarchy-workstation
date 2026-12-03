@@ -83,7 +83,7 @@ users:          [niri, niri-classic, alexsh]
 amnestic:       [guest, sandbox]
 chezmoi_users:  [niri, niri-classic]
 components:     todos los de sistema
-skip:           [niri-upstream, niri-test, nyxuri, nyxuri-test, nyxuri-legacy, omarchy-test, hyde]
+skip:           [niri-upstream, niri-test, nyxuri, nyxuri-upstream, omarchy-test, hyde]
 fork_sync:      true
 ```
 

@@ -45,7 +45,7 @@ Uso:
 
 Opciones:
   --test-users     Regenera el lote completo de cuentas desechables:
-                   (niri-test, niri-upstream, nyxuri, nyxuri-test, nyxuri-legacy, omarchy-test)
+                   (niri-test, niri-upstream, nyxuri, nyxuri-upstream, omarchy-test)
   -f, --force      Omite la confirmación interactiva [s/N] en cuentas persistentes (equivalente a FORCE=1)
   -n, --dry-run    Simula todas las comprobaciones y acciones sin modificar el sistema
   --skip-builds    Reenvía --skip-builds al re-aprovisionamiento

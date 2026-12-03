@@ -3,7 +3,7 @@
 # disposable-session-manager.sh — Gestor de Sesiones Desechables con Chezmoi
 # ==============================================================================
 # Regenera de forma idempotente, automática y prístina el $HOME de los usuarios
-# desechables (niri-upstream, niri-test, nyxuri, nyxuri-test, nyxuri-legacy,
+# desechables (niri-upstream, niri-test, nyxuri, nyxuri-upstream,
 # omarchy-test) al iniciar sesión vía PAM (Greetd/SDDM/TTY) o mediante comando CLI.
 #
 # Flujo en cada inicio de sesión (open_session):
@@ -12,7 +12,7 @@
 # 3. Post-aprovisionamiento especializado según la familia de escritorio:
 #    - niri-upstream: Configuración pura StatIndet upstream desde /opt/clavis-upstream.
 #    - niri-test: Verificación de paleta Matugen y servicios Clavis Shell.
-#    - nyxuri / nyxuri-test: Despliegue modular de unidades Noctalia / Nyxuri Engine.
+#    - nyxuri: fork personal. nyxuri-upstream: upstream puro (main) con overlay mínimo.
 #    - omarchy-test: Layout de espacio de trabajo flotante en workspace 1.
 # ==============================================================================
 
@@ -26,8 +26,7 @@ DISPOSABLE_USERS=(
     "niri-upstream"
     "niri-test"
     "nyxuri"
-    "nyxuri-test"
-    "nyxuri-legacy"
+    "nyxuri-upstream"
     "omarchy-test"
 )
 
@@ -148,27 +147,38 @@ reset_user() {
             fi
             ;;
 
-        nyxuri|nyxuri-test)
-            log "Desplegando unidades modulares Nyxuri Engine para '$target_user'..."
+        nyxuri|nyxuri-upstream)
+            log "Desplegando Nyxuri ($target_user)..."
             # Enlazar colección compartida local /z/wallpaper-collection evitando descargas por red
             if [[ -d /z/wallpaper-collection ]]; then
                 mkdir -p "$target_home/Pictures"
                 ln -snf /z/wallpaper-collection "$target_home/Pictures/Wallpapers"
             fi
 
+            local nyx_src="/opt/src/nyxuri"
+            [[ "$target_user" == "nyxuri-upstream" ]] && nyx_src="/opt/src/nyxuri-upstream"
+            local nyx_cli="$nyx_src/nyxuri/launcher.sh"
             local base_units="niri noctalia kitty fastfetch fish starship theme xdg-desktop-portal zed"
             local optional_units="fcitx5-rime greeter mango obsidian-theme"
             local shell_units="shell.bar shell.desktopcards shell.dock shell.launcher shell.lock shell.notifications shell.regionselector shell.session shell.settings shell.sidebars shell.wallpaper"
 
-            if [[ -x /usr/local/bin/nyxuri ]]; then
+            if [[ -x "$nyx_cli" ]]; then
                 for unit in $base_units $optional_units $shell_units; do
-                    sudo -u "$target_user" env NYXURI_TEST_MODE=1 /usr/local/bin/nyxuri on "$unit" >/dev/null 2>&1 || true
+                    sudo -u "$target_user" env NYXURI_TEST_MODE=1 "$nyx_cli" on "$unit" >/dev/null 2>&1 || true
                 done
-                sudo -u "$target_user" -H /usr/local/bin/nyxuri shell set nyxuri-shell /usr/local/bin/nyxuri-shell >/dev/null 2>&1 || true
+                sudo -u "$target_user" -H "$nyx_cli" shell set nyxuri-shell "$nyx_src/shell/nyxuri-shell" >/dev/null 2>&1 || true
             fi
 
-            if [[ -d /opt/src/nyxuri ]]; then
-                sudo -u "$target_user" -H python3 -c "import sys; sys.path.insert(0, '/opt/src/nyxuri'); from nyxuri.deploy.templates import _phase_render_templates; _phase_render_templates()" >/dev/null 2>&1 || true
+            if [[ -d "$nyx_src" ]]; then
+                sudo -u "$target_user" -H env NYX_SRC="$nyx_src" python3 -c "import os, sys; sys.path.insert(0, os.environ['NYX_SRC']); from nyxuri.deploy.templates import _phase_render_templates; _phase_render_templates()" >/dev/null 2>&1 || true
+            fi
+
+            # Overlay quirúrgico mínimo para esta PC (el resto es upstream puro).
+            if [[ ! -f "$target_home/.config/environment.d/99-tz.conf" ]]; then
+                install -d -o "$target_user" -g "$target_user" -m 755 "$target_home/.config/environment.d"
+                printf 'TZ=%s\n' "$(timedatectl show -p Timezone --value 2>/dev/null || echo America/El_Salvador)" \
+                    >"$target_home/.config/environment.d/99-tz.conf"
+                chown "$target_user:$target_user" "$target_home/.config/environment.d/99-tz.conf"
             fi
 
             # El home amnésico se vacía en cada login: sin sembrar un estado
@@ -190,15 +200,13 @@ EOF
             fi
             if [[ -f "$target_home/.config/niri/colors.kdl" && ! -e "$target_home/.config/niri/noctalia.kdl" ]]; then
                 ln -sfn colors.kdl "$target_home/.config/niri/noctalia.kdl"
+                chown -h "$target_user:$target_user" "$target_home/.config/niri/noctalia.kdl"
+            fi
+            # Escala/monitor: reutiliza la config del usuario fork de esta máquina si existe.
+            if [[ "$target_user" != "nyxuri" && ! -f "$target_home/.config/niri/monitor.kdl" && -f /home/nyxuri/.config/niri/monitor.kdl ]]; then
+                install -Dm644 -o "$target_user" -g "$target_user" /home/nyxuri/.config/niri/monitor.kdl "$target_home/.config/niri/monitor.kdl"
             fi
 
-            if [[ -f "$target_home/.config/niri/config.kdl" ]]; then
-                sudo -u "$target_user" niri validate -c "$target_home/.config/niri/config.kdl" >/dev/null 2>&1 || true
-            fi
-            ;;
-
-        nyxuri-legacy)
-            log "Configurando entorno Nyxuri Stable (nyxuri-legacy)..."
             if [[ -f "$target_home/.config/niri/config.kdl" ]]; then
                 sudo -u "$target_user" niri validate -c "$target_home/.config/niri/config.kdl" >/dev/null 2>&1 || true
             fi

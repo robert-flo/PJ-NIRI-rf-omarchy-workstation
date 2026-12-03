@@ -127,7 +127,7 @@ A continuación se presentan los módulos centrales de cada capa. Puedes acceder
 | **Capa 03** | [[03.0 - Toolchain Global y Estacion de Trabajo (MOC)\|🛠️ Capa 03 — Toolchain Global]] | Paquetes del sistema, compiladores, Ghostty, multiplexores y fuentes |
 | **Capa 04** | [[04.0 - Entornos de Escritorio (MOC)\|🪟 Capa 04 — Entornos de Escritorio]] | Niri (Clavis y Nyxuri) y Hyprland (Omarchy y alexsh) |
 | **Capa 05** | [[05.0 - Suite de Desarrollo Neovim (MOC)\|💻 Capa 05 — Desarrollo con rvim y Flujo Agéntico]] | `rvim` personalizado para flujo agéntico en `/z/nvims/` + ajustes agénticos (`agy` CLI / `cursor` CLI) |
-| **Capa 06** | [[06.0 - Dotfiles y Ciclo de Vida (MOC)\|🔄 Capa 06 — Dotfiles y Ciclo de Vida]] | Gestión con `dotbare`, testbench en `sura`/`nyxuri-test` y dotfiles `gracie` |
+| **Capa 06** | [[06.0 - Dotfiles y Ciclo de Vida (MOC)\|🔄 Capa 06 — Dotfiles y Ciclo de Vida]] | Gestión con `dotbare`, testbench en `sura`/`nyxuri-upstream` y dotfiles `gracie` |
 | **Capa 07** | [[07.0 - Referencias del Sistema (MOC)\|📚 Capa 07 — Referencias y Assets]] | Hoja de atajos, upstream matrix, video showcase, réplicas de sistema y [[07_7_mapa_de_scripts_del_repositorio\|mapa de scripts]] |
 | **Capa 08** | [[08.0 - AI Developer Workflows (MOC)\|🤖 Capa 08 — AI Developer Workflows]] | Topología canónica de repos/worktrees, `herdr`/`tmux`, movilidad y `Daily Workflows` |
 | **Proyectos** | [[proyectos/00 - Proyectos (MOC)\|🚀 Proyectos PJ-CLAVIS]] | Proyectos multi-sesión en evolución (`forkhub` como primer proyecto) |

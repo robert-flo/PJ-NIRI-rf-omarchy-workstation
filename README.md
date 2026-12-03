@@ -153,7 +153,7 @@ PJ-NIRI-rf-omarchy-workstation/
 │   └── 05.2 - Configuracion Craftzdog (nvim) y Distro Propia (rvim).md
 ├── 06 - Dotfiles y Ciclo de Vida/
 │   ├── 06.1 - Gestion de Dotfiles con dotbare.md
-│   ├── 06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-test).md
+│   ├── 06.2 - Validacion en Usuario Limpio (Testbench sura y nyxuri-upstream).md
 │   └── 06.3 - Dotfiles de Omarchy para gracie (Planificado).md
 ├── 07 - Referencias del Sistema/
 │   ├── 07.1 - Mapa Completo de Atajos de Teclado (Niri, Clavis, Nyxuri).md
@@ -187,8 +187,8 @@ PJ-NIRI-rf-omarchy-workstation/
 | **`niri`** | Producción Wayland Clavis | `niri-edge` + Clavis Shell | `robert-flo/niri-dotfiles` (dotbare) |
 | **`sura`** (`niri-test`) | Testbench Visual Clavis | `niri-edge` + Clavis Shell | Desechable (recreable desde dotfiles) |
 | **`nyxuri`** | Producción Wayland Nyxuri | `niri-edge` + Noctalia Shell | `robert-flo/PJ-NIRI-fo-nyxuri` (`personal`) |
-| **`nyxuri-test`** | Testbench Visual Nyxuri | `niri-edge` + Noctalia Shell | Desechable (recreable desde dotfiles) |
-| **`nyxuri-legacy`** | Escritorio Nyxuri Estable | `niri-edge` + Noctalia Stable | `ech678/Nyxuri` tag `v3.1.0` |
+| **`nyxuri-upstream`** | Testbench Visual Nyxuri | `niri-edge` + Noctalia Shell | Desechable (recreable desde dotfiles) |
+| **`nyxuri-upstream`** | Escritorio Nyxuri Estable | `niri-edge` + Noctalia Stable | `ech678/Nyxuri` tag `v3.1.0` |
 | **`guest`** | Entorno Amnésico Volátil (RAM) | Hyprland / Waybar aislado | `tmpfs` 8 GB (destrucción al logout) |
 | **`sandbox`** | Entorno Amnésico GPU (Btrfs CoW) | Hyprland / Waybar aislado | Rollback instantáneo de subvolumen Btrfs |
 

@@ -64,14 +64,20 @@ fi
 # `sudo -u <usuario> -H nyxuri on <unidad>`.
 echo ">> [2/3] Aplicando sincronización vanilla en usuarios de Nyxuri..."
 UNITS="niri noctalia kitty fastfetch fish starship theme wallpapers xdg-desktop-portal zed fcitx5-rime"
-for u in nyxuri nyxuri-test; do
+for u in nyxuri nyxuri-upstream; do
     if id "$u" &>/dev/null; then
+        cli="/usr/local/bin/nyxuri"
+        src="$NYXURI_DIR"
+        if [[ "$u" == "nyxuri-upstream" ]]; then
+            cli="/opt/src/nyxuri-upstream/nyxuri/launcher.sh"
+            src="/opt/src/nyxuri-upstream"
+        fi
         echo "   -> Sincronizando unidades vanilla para $u..."
         for unit in $UNITS; do
-            sudo -u "$u" -H nyxuri on "$unit" >/dev/null 2>&1 || true
+            sudo -u "$u" -H "$cli" on "$unit" >/dev/null 2>&1 || true
         done
         # Renderizar plantillas de rutas dinámicas (Pictures/Wallpapers, screenshots, GTK CSS)
-        sudo -u "$u" -H python3 -c "import sys; sys.path.insert(0, '$NYXURI_DIR'); from nyxuri.deploy.templates import _phase_render_templates; _phase_render_templates()" >/dev/null 2>&1 || true
+        sudo -u "$u" -H python3 -c "import sys; sys.path.insert(0, '$src'); from nyxuri.deploy.templates import _phase_render_templates; _phase_render_templates()" >/dev/null 2>&1 || true
         echo "      [✓] Unidades vanilla y plantillas de $u actualizadas."
     fi
 done

@@ -42,7 +42,7 @@ Rectangle {
         "niri-upstream": "Niri",
         "sura": "Niri",
         "nyxuri": "Niri",
-        "nyxuri-test": "Niri"
+        "nyxuri-upstream": "Niri"
     })
     function syncSessionToUser() {
         const pref = preferredSessions[userName];
