@@ -23,8 +23,9 @@ endif
 	$(call doctor_step,2,Diagnosticando Clavis Shell & Key-CLI)
 	@key doctor 2>/dev/null || sudo key doctor 2>/dev/null || printf "  $(YELLOW)[!] key doctor no disponible$(NC)\n"
 	$(call doctor_step,3,Verificando Display Manager y Sesiones Wayland)
-	@systemctl is-active --quiet sddm && printf "  $(GREEN)[✓] SDDM Display Manager (tema rice): ACTIVO$(NC)\n" || printf "  $(YELLOW)[!] SDDM no está activo$(NC)\n"
-	@systemctl is-active --quiet greetd && printf "  $(GREEN)[✓] Greetd Display Manager (secundario): ACTIVO$(NC)\n" || true
+	@systemctl is-enabled --quiet sddm && printf "  $(GREEN)[✓] SDDM habilitado (display manager canónico, tema rice)$(NC)\n" || printf "  $(YELLOW)[!] SDDM no está habilitado$(NC)\n"
+	@if [ "$$(systemctl is-enabled greetd 2>/dev/null)" = "masked" ]; then printf "  $(GREEN)[✓] greetd enmascarado (alternativa intencional)$(NC)\n"; else printf "  $(RED)[✗] greetd NO enmascarado: puede secuestrar el arranque$(NC)\n"; fi
+	@printf "    display-manager -> %s\n" "$$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null || echo '(sin enlace)')"
 	@printf "  Sesiones registradas en /usr/share/wayland-sessions:\n"
 	@ls -1 /usr/share/wayland-sessions 2>/dev/null | sed 's/^/    - /' || true
 	$(call doctor_step,4,Verificando Entorno Java y Android SDK)
