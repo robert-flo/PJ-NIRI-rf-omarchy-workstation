@@ -609,6 +609,21 @@ else
   log_ok "[✓] ya el tema MacTahoe está instalado en /usr/share/icons."
 fi
 
+# Qt no logra renderizar el obsidian.svg de MacTahoe (warning qt.svg: Could not
+# resolve property). Se usa el PNG oficial de Obsidian, que sí carga.
+for mt_icon_theme in MacTahoe MacTahoe-dark; do
+  if [[ -f "/usr/share/icons/$mt_icon_theme/apps/scalable/obsidian.svg" ]]; then
+    log_change "[CAMBIO] Reemplazando el obsidian.svg inválido de $mt_icon_theme por el PNG oficial..."
+    CHANGES=$((CHANGES + 1))
+    run rm -f "/usr/share/icons/$mt_icon_theme/apps/scalable/obsidian.svg"
+  fi
+  if [[ -f /usr/share/icons/hicolor/512x512/apps/obsidian.png && ! -f "/usr/share/icons/$mt_icon_theme/apps/256/obsidian.png" ]]; then
+    log_change "[CAMBIO] Instalando el icono PNG de Obsidian en $mt_icon_theme..."
+    CHANGES=$((CHANGES + 1))
+    run install -Dm644 /usr/share/icons/hicolor/512x512/apps/obsidian.png "/usr/share/icons/$mt_icon_theme/apps/256/obsidian.png"
+  fi
+done
+
 if [[ ! -d /usr/share/themes/MacTahoe-Dark ]]; then
   log_change "[CAMBIO] Instalando tema MacTahoe GTK en /usr/share/themes..."
   CHANGES=$((CHANGES + 1))
