@@ -966,7 +966,14 @@ clone_or_update_fork() {
 
 # 4.1 - 4.4 Core Niri Edge, key-cli, Clavis Shell (/usr), prompts y MacTahoe
 # Delegado a install-clavis.sh (--skip-chezmoi para que Capa 4.6 corra Chezmoi completo con todos los hooks)
-if [[ -z "$ONLY_USER" || "$ONLY_USER" == niri* ]] && [[ -x "${SCRIPT_DIR}/install-clavis.sh" ]]; then
+# niri-haku es un caso aislado: compila Haku Shell en /opt/clavis-haku.
+# TODO(niri-haku): retirar cuando los dotfiles migren el perfil clavis-upstream a Haku.
+if [[ "$ONLY_USER" == "niri-haku" ]] && [[ -x "${SCRIPT_DIR}/install-haku.sh" ]]; then
+  haku_args=(--embedded --skip-chezmoi)
+  [[ "$DRY_RUN" == true ]] && haku_args+=(--dry-run)
+  [[ "$SKIP_BUILDS" == true ]] && haku_args+=(--skip-builds)
+  INVOKING_USER="$INVOKING_USER" BUILD_DIR="$BUILD_DIR" bash "${SCRIPT_DIR}/install-haku.sh" "${haku_args[@]}"
+elif [[ -z "$ONLY_USER" || "$ONLY_USER" == niri* ]] && [[ -x "${SCRIPT_DIR}/install-clavis.sh" ]]; then
   clavis_args=(--embedded --skip-chezmoi)
   [[ "$DRY_RUN" == true ]] && clavis_args+=(--dry-run)
   [[ "$SKIP_BUILDS" == true ]] && clavis_args+=(--skip-builds)
@@ -1167,7 +1174,7 @@ for du in "${DOTFILES_USERS[@]}"; do
           # hook de chezmoi (niri-dotfiles-postinstall) falla al validar. Se
           # crea vacío aquí; Capa 04 lo rellena luego con la salida activa.
           case "$du" in
-            niri|niri-classic|niri-test|niri-upstream|sura)
+            niri|niri-classic|niri-test|niri-upstream|niri-haku|sura)
               if [[ ! -f "$du_home/.config/niri/clavis/outputs.kdl" ]]; then
                 mkdir -p "$du_home/.config/niri/clavis"
                 printf '// Managed by Clavis.\n' > "$du_home/.config/niri/clavis/outputs.kdl"

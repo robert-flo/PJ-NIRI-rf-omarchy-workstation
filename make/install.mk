@@ -2,7 +2,7 @@
 # 🚀 INSTALL — Instalación, convergencia, auditoría e idempotencia
 # ═══════════════════════════════════════════════════════════════════════════
 
-.PHONY: install install-padre install-hija install-alexsh install-clavis install-clavis-fast converge audit test-idempotence regen-user regen-test-users
+.PHONY: install install-padre install-hija install-alexsh install-clavis install-clavis-fast install-haku converge audit test-idempotence regen-user regen-test-users
 
 REGEN_TARGET_USER := $(if $(filter command line override,$(origin USER)),$(USER),)
 
@@ -22,6 +22,10 @@ install-clavis: ## [Instalación] Instalación integral completa (paridad 100% c
 
 install-clavis-fast: ## [Instalación] Instala o converge solo el escritorio gráfico Clavis + Niri para el usuario niri (rápido)
 	$(EXEC) sudo ./scripts/omarchy-onboarding/install-clavis.sh
+
+# TODO(niri-haku): caso transitorio; retirar cuando los dotfiles migren clavis-upstream a Haku.
+install-haku: ## [Instalación] Instalación integral para el usuario niri-haku (Haku Shell en /opt/clavis-haku)
+	$(EXEC) sudo ./scripts/omarchy-onboarding/onboard-machine.sh --padre --full --only-user niri-haku
 
 converge: ## [Instalación] Aplica convergencia directa de capas 01-07 (Rápido / Idempotente)
 	$(EXEC) sudo ./scripts/omarchy-onboarding/converge-workstation.sh
