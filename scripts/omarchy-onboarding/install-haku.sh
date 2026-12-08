@@ -42,7 +42,13 @@ if [[ ! -d "$QUICKSHELL_SRC" ]]; then
   if [[ "$DRY_RUN" == true ]]; then
     echo "[DRY-RUN] Prepararía ${QUICKSHELL_SRC} (${QUICKSHELL_BRANCH}) desde ${BUILD_DIR}/quickshell"
   else
-    mkdir -p "$BUILD_DIR"
+    if [[ ! -d "$BUILD_DIR" ]]; then
+      if [[ $EUID -eq 0 ]]; then
+        install -d -o "$INVOKING_USER" -g wheel -m 2770 "$BUILD_DIR"
+      else
+        mkdir -p "$BUILD_DIR"
+      fi
+    fi
     if [[ -d "${BUILD_DIR}/quickshell/.git" ]]; then
       sudo -u "$INVOKING_USER" -H git -C "${BUILD_DIR}/quickshell" fetch origin "$QUICKSHELL_BRANCH"
       if ! sudo -u "$INVOKING_USER" -H git -C "${BUILD_DIR}/quickshell" worktree add "$QUICKSHELL_SRC" "$QUICKSHELL_BRANCH" 2>/dev/null; then

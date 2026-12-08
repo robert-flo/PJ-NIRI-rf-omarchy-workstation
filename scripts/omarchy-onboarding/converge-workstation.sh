@@ -1159,7 +1159,7 @@ for du in "${DOTFILES_USERS[@]}"; do
         if [[ -S "/run/user/${du_uid}/bus" ]]; then
           chezmoi_env+=(DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${du_uid}/bus")
         fi
-        if [[ "$file_count" -gt 0 || ! -f "$du_home/.config/lazygit/config.yml" ]]; then
+        if [[ "$file_count" -gt 0 || ! -f "$du_home/.config/chezmoi/chezmoistate.boltdb" ]]; then
           log_change "[CAMBIO] Convergiendo dotfiles vía Chezmoi (completo con hooks) para '$du'..."
           CHANGES=$((CHANGES + 1))
           # Limpieza de directorios obsoletos y migración de video a enlace simbólico
@@ -1175,8 +1175,14 @@ for du in "${DOTFILES_USERS[@]}"; do
           # crea vacío aquí; Capa 04 lo rellena luego con la salida activa.
           case "$du" in
             niri|niri-classic|niri-test|niri-upstream|niri-haku|sura)
+              # mkdir corre como root: garantizar que .config y .config/niri
+              # pertenezcan a $du para que chezmoi (que corre como $du) escriba.
+              if [[ -d "$du_home/.config" ]]; then
+                chown "$du:$du" "$du_home/.config" "$du_home/.config/niri" 2>/dev/null || true
+              fi
               if [[ ! -f "$du_home/.config/niri/clavis/outputs.kdl" ]]; then
                 mkdir -p "$du_home/.config/niri/clavis"
+                chown "$du:$du" "$du_home/.config" "$du_home/.config/niri"
                 printf '// Managed by Clavis.\n' > "$du_home/.config/niri/clavis/outputs.kdl"
                 chown -R "$du:$du" "$du_home/.config/niri/clavis"
               fi
