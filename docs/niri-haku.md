@@ -1,3 +1,16 @@
+---
+title: "niri-haku (Haku Shell) — caso transitorio"
+tags:
+  - onboarding
+  - clavis
+  - niri
+  - quickshell
+aliases:
+  - Haku Shell
+  - niri-haku
+date: 2026-12-07
+---
+
 # niri-haku (Haku Shell) — caso transitorio
 
 Perfil experimental de escritorio para probar **Haku Shell**, la rama
