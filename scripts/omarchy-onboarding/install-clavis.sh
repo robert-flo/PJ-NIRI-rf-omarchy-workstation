@@ -40,6 +40,12 @@ BUILD_DIR="${BUILD_DIR:-/opt/src}"
 # shellcheck source=lib-user-provisioning.sh
 source "${SCRIPT_DIR}/lib-user-provisioning.sh"
 
+# Parámetros del build de Clavis (los defaults preservan el comportamiento histórico)
+QUICKSHELL_BRANCH="personal"
+QUICKSHELL_SRC="${BUILD_DIR}/quickshell"
+INSTALL_PREFIX="/usr"
+CLAVIS_CONFIG_DIR="/etc/xdg/quickshell/clavis"
+
 TARGET_USER="niri"
 DRY_RUN=false
 SKIP_BUILDS=false
@@ -82,6 +88,38 @@ while [[ $# -gt 0 ]]; do
       TARGET_USER="$2"
       shift 2
       ;;
+    --quickshell-branch)
+      if [[ $# -lt 2 || -z "${2:-}" || "$2" == -* ]]; then
+        echo "Error: --quickshell-branch requiere un nombre de rama." >&2
+        exit 2
+      fi
+      QUICKSHELL_BRANCH="$2"
+      shift 2
+      ;;
+    --quickshell-src)
+      if [[ $# -lt 2 || -z "${2:-}" || "$2" == -* ]]; then
+        echo "Error: --quickshell-src requiere un directorio." >&2
+        exit 2
+      fi
+      QUICKSHELL_SRC="$2"
+      shift 2
+      ;;
+    --install-prefix)
+      if [[ $# -lt 2 || -z "${2:-}" || "$2" == -* ]]; then
+        echo "Error: --install-prefix requiere una ruta." >&2
+        exit 2
+      fi
+      INSTALL_PREFIX="$2"
+      shift 2
+      ;;
+    --config-dir)
+      if [[ $# -lt 2 || -z "${2:-}" || "$2" == -* ]]; then
+        echo "Error: --config-dir requiere una ruta." >&2
+        exit 2
+      fi
+      CLAVIS_CONFIG_DIR="$2"
+      shift 2
+      ;;
     -h|--help)
       cat << 'EOF'
 Uso:
@@ -94,6 +132,14 @@ Opciones:
   --wipe           Vacía y regenera /home/<user> desde cero sin /etc/skel (preservando UID/GID)
   -f, --force      Omite confirmación interactiva [s/N] al usar --wipe (equivalente a FORCE=1)
   --user <nombre>  Usuario objetivo de Clavis (default: niri)
+  --quickshell-branch <rama>
+                   Rama de robert-flo/quickshell a compilar (default: personal)
+  --quickshell-src <dir>
+                   Árbol de fuentes de quickshell (default: $BUILD_DIR/quickshell)
+  --install-prefix <ruta>
+                   CMAKE_INSTALL_PREFIX de Clavis (default: /usr)
+  --config-dir <ruta>
+                   Directorio de configuración de Clavis (default: /etc/xdg/quickshell/clavis)
   --embedded       Modo invocado desde converge-workstation.sh (omite banner final)
   -h, --help       Muestra esta ayuda
 EOF
@@ -526,28 +572,33 @@ if [[ "$SKIP_BUILDS" == false ]]; then
     log_ok "[✓] ya key-cli está instalado."
   fi
 
-  # 4.3 Clavis Shell (robert-flo/quickshell rama personal en /usr)
-  clone_or_update_fork "quickshell" "https://github.com/robert-flo/quickshell.git" "personal" "https://github.com/StatIndet/quickshell.git" || true
-  if [[ ! -d /etc/xdg/quickshell/clavis ]]; then
-    log_change "[CAMBIO] Compilando e instalando Clavis Shell desde ${BUILD_DIR}/quickshell..."
+  # 4.3 Clavis Shell (robert-flo/quickshell, rama configurable, en INSTALL_PREFIX)
+  if [[ "$QUICKSHELL_SRC" == "${BUILD_DIR}/quickshell" ]]; then
+    clone_or_update_fork "quickshell" "https://github.com/robert-flo/quickshell.git" "$QUICKSHELL_BRANCH" "https://github.com/StatIndet/quickshell.git" || true
+  elif [[ ! -d "$QUICKSHELL_SRC" && "$DRY_RUN" == false ]]; then
+    log_err "No existe el árbol de fuentes de quickshell: $QUICKSHELL_SRC"
+    exit 1
+  fi
+  if [[ ! -d "$CLAVIS_CONFIG_DIR" ]]; then
+    log_change "[CAMBIO] Compilando e instalando Clavis Shell (${QUICKSHELL_BRANCH}) desde ${QUICKSHELL_SRC} en ${INSTALL_PREFIX}..."
     CHANGES=$((CHANGES + 1))
-    if [[ "$DRY_RUN" == false && -d "${BUILD_DIR}/quickshell" ]]; then
+    if [[ "$DRY_RUN" == false && -d "$QUICKSHELL_SRC" ]]; then
       (
-        cd "${BUILD_DIR}/quickshell"
+        cd "$QUICKSHELL_SRC"
         sudo -u "$BUILD_USER" -H /usr/bin/python3 scripts/release.py bundle-resources --cache /tmp/clavis-cache || true
         sudo -u "$BUILD_USER" -H cmake -S . -B build -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
           -DBUILD_TESTING=OFF \
-          -DCMAKE_INSTALL_PREFIX=/usr \
+          -DCMAKE_INSTALL_PREFIX="$INSTALL_PREFIX" \
           -DCMAKE_INSTALL_LIBDIR=lib \
-          -DCLAVIS_CONFIG_INSTALL_DIR=/etc/xdg/quickshell/clavis \
+          -DCLAVIS_CONFIG_INSTALL_DIR="$CLAVIS_CONFIG_DIR" \
           -DPython3_EXECUTABLE=/usr/bin/python3
         sudo -u "$BUILD_USER" -H cmake --build build -j"$(nproc)"
         cmake --install build
       )
     fi
   else
-    log_ok "[✓] ya Clavis Shell (/etc/xdg/quickshell/clavis) está instalado."
+    log_ok "[✓] ya Clavis Shell (${CLAVIS_CONFIG_DIR}) está instalado."
   fi
 
   # 4.4 Prompts de Shell Clavis: clavis-fish-theme y my_zsh_prompt
@@ -716,7 +767,7 @@ if [[ "$SKIP_CHEZMOI" == false ]] && id "$TARGET_USER" >/dev/null 2>&1; then
   # Paleta Matugen (colors.json)
   if [[ ! -f "${TARGET_HOME}/.local/share/clavis/profiles/default/generated/clavis/colors.json" \
         && -f "${TARGET_HOME}/.config/clavis/config.json" \
-        && -x /etc/xdg/quickshell/clavis/scripts/theme/generate_matugen_colors.sh ]]; then
+        && -x "${CLAVIS_CONFIG_DIR}/scripts/theme/generate_matugen_colors.sh" ]]; then
     log_change "[CAMBIO] Generando paleta de tema Matugen (colors.json) para '${TARGET_USER}'..."
     CHANGES=$((CHANGES + 1))
     if [[ "$DRY_RUN" == false ]]; then
@@ -726,7 +777,7 @@ if [[ "$SKIP_CHEZMOI" == false ]] && id "$TARGET_USER" >/dev/null 2>&1; then
         wp_path="/usr/share/backgrounds/wallhaven-5y3571.jpg"
       fi
       if [[ -f "$wp_path" ]]; then
-        sudo -u "$TARGET_USER" -H /etc/xdg/quickshell/clavis/scripts/theme/generate_matugen_colors.sh \
+        sudo -u "$TARGET_USER" -H "${CLAVIS_CONFIG_DIR}/scripts/theme/generate_matugen_colors.sh" \
           --image "$wp_path" --mode "$wp_mode" \
           --templates fcitx5_theme,fcitx5_panel,fcitx5_highlight,fcitx5_radio,fcitx5_arrow,clavis_fish,niri_focus_ring,btop,cava,kitty,yazi >/dev/null 2>&1 || true
       fi
