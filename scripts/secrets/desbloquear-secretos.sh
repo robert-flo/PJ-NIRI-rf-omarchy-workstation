@@ -71,7 +71,7 @@ echo "[✓] Descifrado completado en memoria."
 # Modo Exportación para edición/mantenimiento
 if [[ -n "$EXPORT_STAGING" ]]; then
     mkdir -p "$EXPORT_STAGING"
-    # "dir/." copia también las entradas ocultas (.gnupg, .ssh, .grokbot);
+    # "dir/." copia también las entradas ocultas (.gnupg, .ssh);
     # un glob "dir/*" sin dotglob las omitiría (issue #78).
     cp -a "$TMP_DIR"/. "$EXPORT_STAGING"/
     chmod -R 700 "$EXPORT_STAGING"
@@ -105,7 +105,7 @@ if [[ -f "$TMP_DIR/rclone/rclone.conf" ]]; then
 fi
 
 # 3. Desplegar Git Suite, SSH y GitHub CLI a todos los usuarios gestionados y /etc/skel
-echo "[3/6] Aprovisionando Git Suite, SSH y GitHub CLI a usuarios y /etc/skel..."
+echo "[3/6] Aprovisionando SSH y GitHub CLI a usuarios y /etc/skel..."
 
 USERS=(/home/* /etc/skel)
 
@@ -144,127 +144,6 @@ for target in "${USERS[@]}"; do
         [[ -f "$target/.config/gh/config.yml" ]] && sudo chmod 600 "$target/.config/gh/config.yml"
     fi
 
-    # D. Git Config Suite unificada
-    sudo mkdir -p "$target/.config/git"
-    if [[ -d "$TMP_DIR/git" ]]; then
-        for f in delta.gitconfig gitattributes.global gitconfig_aliases gitignore.global shell_aliases; do
-            if [[ -f "$TMP_DIR/git/$f" ]]; then
-                sudo cp "$TMP_DIR/git/$f" "$target/.config/git/$f"
-                sudo chmod 644 "$target/.config/git/$f"
-            fi
-        done
-    fi
-
-    # Generar ~/.config/git/config limpio y portable
-    sudo bash -c "cat > '$target/.config/git/config'" << 'GITCONF_EOF'
-[apply]
-    whitespace = fix
-
-[color]
-    ui = true
-
-[commit]
-    verbose = true
-    gpgsign = true
-
-[core]
-    editor = nvim
-    pager = delta
-    excludesFile = ~/.config/git/gitignore.global
-    attributesFile = ~/.config/git/gitattributes.global
-    ignorecase = false
-    whitespace = fix,-indent-with-non-tab,trailing-space,cr-at-eol
-
-[credential]
-    helper = cache --timeout 3600
-
-[credential "https://github.com"]
-    helper =
-    helper = !gh auth git-credential
-
-[credential "https://gist.github.com"]
-    helper =
-    helper = !gh auth git-credential
-
-[diff]
-    colorMoved = default
-    algorithm = histogram
-    mnemonicPrefix = true
-
-[fetch]
-    prune = true
-    output = compact
-
-[help]
-    autocorrect = 1
-
-[init]
-    defaultBranch = master
-
-[interactive]
-    diffFilter = delta --color-only --highlight-removed
-
-[log]
-    decorate = short
-
-[merge]
-    conflictstyle = diff3
-    log = true
-    stat = true
-
-[protocol]
-    version = 2
-
-[pull]
-    rebase = true
-    ff = only
-
-[push]
-    autoSetupRemote = true
-    default = current
-
-[rebase]
-    autoStash = true
-    updateRefs = true
-    autoSquash = true
-
-[include]
-    path = ~/.config/git/delta.gitconfig
-    path = ~/.config/git/gitconfig_aliases
-
-[delta]
-    features = mantis-shrimp
-
-[rerere]
-    enabled = true
-    autoupdate = true
-
-[column]
-    ui = auto
-
-[branch]
-    sort = -committerdate
-
-[tag]
-    sort = -version:refname
-    gpgsign = true
-
-[safe]
-    directory = *
-
-[user]
-    name = Roberto Flores
-    email = 25asab015@ujmd.edu.sv
-    signingkey = ~/.ssh/id_ed25519.pub
-
-[gpg]
-    format = ssh
-
-[gpg "ssh"]
-    allowedSignersFile = ~/.ssh/allowed_signers
-GITCONF_EOF
-
-    sudo chmod 644 "$target/.config/git/config"
 
     # Ajustar propiedad del usuario
     if [[ "$target" != "/etc/skel" ]]; then
@@ -300,19 +179,6 @@ if [[ -d "$TMP_DIR/keyrings" && -d "$ADMIN_HOME" ]]; then
     echo "   [✓] Keyrings restaurados en $ADMIN_HOME/.local/share/keyrings."
 fi
 
-if [[ -d "$TMP_DIR/ticktick-cli" && -d "$ADMIN_HOME" ]]; then
-    mkdir -p "$ADMIN_HOME/.config/ticktick-cli"
-    cp -a "$TMP_DIR/ticktick-cli/." "$ADMIN_HOME/.config/ticktick-cli/"
-    chown -R "$PRIMARY_ADMIN:$PRIMARY_ADMIN" "$ADMIN_HOME/.config/ticktick-cli" 2>/dev/null || true
-    echo "   [✓] TickTick CLI config restaurada."
-fi
-
-if [[ -d "$TMP_DIR/.grokbot" && -d "$ADMIN_HOME" ]]; then
-    cp -a "$TMP_DIR/.grokbot" "$ADMIN_HOME/"
-    chown -R "$PRIMARY_ADMIN:$PRIMARY_ADMIN" "$ADMIN_HOME/.grokbot" 2>/dev/null || true
-    echo "   [✓] GrokBot config restaurada."
-fi
-
 # 5. Verificación de salud (Smoke Tests)
 echo "[5/6] Ejecutando pruebas de verificación (Smoke Tests)..."
 echo "  • Rclone listremotes:"
@@ -320,11 +186,6 @@ rclone listremotes
 
 echo "  • GitHub Auth Status:"
 gh auth status 2>&1 | grep -E "(Logged in|Token scopes)" || true
-
-echo "  • Git Identity:"
-git config --get user.name
-git config --get user.email
-git config --get user.signingkey
 
 echo "[6/6] Limpiando memoria..."
 # trap garantiza la eliminación de TMP_DIR
