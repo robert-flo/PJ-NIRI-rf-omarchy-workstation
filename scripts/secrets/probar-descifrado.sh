@@ -50,7 +50,7 @@ if age -d -o "$TMP_DIR/bundle.tar.gz" "$ENCRYPTED_FILE"; then
         echo "      [✓] Archivos y elementos contenidos: $TOTAL_FILES"
         echo ""
         echo "[2/2] Verificando presencia de componentes clave:"
-        for pattern in "rclone/rclone.conf" ".ssh/id_ed25519" "gh/hosts.yml" ".gnupg" "keyrings"; do
+        for pattern in "rclone/rclone.conf" ".ssh/id_ed25519" "gh/hosts.yml" "honcho/api-key" ".gnupg" "keyrings"; do
             if grep -q "$pattern" "$TMP_DIR/lista_archivos.txt"; then
                 echo "      [✓] $pattern"
             else
