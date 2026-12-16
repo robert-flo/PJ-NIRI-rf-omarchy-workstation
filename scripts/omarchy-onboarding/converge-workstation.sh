@@ -589,9 +589,19 @@ for entry in "${SHARED_DIRS[@]}"; do
     CHANGES=$((CHANGES + 1))
     run install -d -o root -g wheel -m "$dir_mode" "$dir_path"
     run setfacl -m g:wheel:rwx -m d:g:wheel:rwx "$dir_path"
+  elif ! mountpoint -q "$dir_path" 2>/dev/null; then
+    cur_stat="$(stat -c '%a:%G' "$dir_path" 2>/dev/null || echo "")"
+    cur_acl_hits="$(getfacl -p "$dir_path" 2>/dev/null | grep -Ec '^(group:wheel:rwx|default:group:wheel:rwx)$' || true)"
+    if [[ "$cur_stat" != "${dir_mode}:wheel" || "${cur_acl_hits:-0}" -lt 2 ]]; then
+      log_change "[CAMBIO] Reparando permisos/ACL en directorio compartido $dir_path ($cur_stat -> ${dir_mode}:wheel)..."
+      CHANGES=$((CHANGES + 1))
+      run chgrp wheel "$dir_path"
+      run chmod "$dir_mode" "$dir_path"
+      run setfacl -m g:wheel:rwx -m d:g:wheel:rwx "$dir_path"
+    fi
   fi
 done
-log_ok "[✓] ya la estructura de directorios compartidos (/z, /zt, /z-drive, /opt/android-sdk) existe."
+log_ok "[✓] ya la estructura de directorios compartidos (/z, /zt, /z-home-repos, /z-drive, /opt/android-sdk) existe."
 
 # Repositorio canónico unificado de dotfiles (Chezmoi SSoT)
 RF_DOTFILES_DIR="/z/rf-dotfiles"
@@ -1515,8 +1525,13 @@ fi
 if [[ "$DRY_RUN" == false ]]; then
   systemctl daemon-reload
   SYSTEMD_UNITS=(
-    forkhub.timer niri-update.timer z-perms.service z-perms.timer z-drive-perms.timer
-    android-sdk-perms.timer android-projects-perms.timer
+    forkhub.timer niri-update.timer
+    z-perms.service z-perms.timer
+    zt-perms.service zt-perms.timer
+    z-drive-perms.service z-drive-perms.timer
+    z-home-repos-perms.service z-home-repos-perms.timer
+    android-sdk-perms.service android-sdk-perms.timer
+    android-projects-perms.service android-projects-perms.timer
     rclone-gdrive-mount.service sync-tries-watcher.service
     sync-tries.timer sync-vaughan.timer sync-idalia.timer sync-uploads-gracie.timer
   )
