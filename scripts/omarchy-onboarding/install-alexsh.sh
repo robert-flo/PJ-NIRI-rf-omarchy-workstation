@@ -383,7 +383,10 @@ if [[ "$SKIP_BUILDS" == false ]]; then
   pacman -Q hyprland-git hyprlock-git >/dev/null 2>&1 || need_hyprland_core=true
   # El -git aporta headers (/usr/include/hyprland); titlebars se recompila contra ellos.
   [[ -f /usr/include/hyprland/src/ipc/s1/S1.hpp ]] || need_hyprland_core=true
-  if ! pacman -Q omarchy-hyprland-titlebars-git >/dev/null 2>&1; then
+  # Aceptar el paquete estable si ya está instalado: hyprland-git provee
+  # hyprland=0.57.2 y satisface su dependencia. Solo compilar la variante
+  # -git cuando no haya ningún titlebars instalado.
+  if ! pacman -Q omarchy-hyprland-titlebars-git >/dev/null 2>&1      && ! pacman -Q omarchy-hyprland-titlebars >/dev/null 2>&1; then
     need_titlebars=true
   fi
 
@@ -441,12 +444,18 @@ if [[ "$SKIP_BUILDS" == false ]]; then
       log_ok "[✓] ya hyprland-git + hyprlock-git están instalados; se omite recompilación de librerías -git."
     fi
 
-    # Etapa 3: compilar e instalar omarchy-hyprland-titlebars-git contra hyprland-git
+    # Etapa 3: instalar titlebars.
+    # Preferir el paquete estable de omarchy cuando es resoluble (hyprland-git
+    # provee hyprland=0.57.2 y satisface su dep), evitando recompilar contra la
+    # API rolling de hyprland-git (el plugin upstream suele romper con headers git).
     if [[ "$need_titlebars" == true ]]; then
-      log_change "[CAMBIO] Compilando omarchy-hyprland-titlebars-git contra hyprland-git..."
+      log_change "[CAMBIO] Instalando omarchy-hyprland-titlebars..."
       CHANGES=$((CHANGES + 1))
       if [[ "$DRY_RUN" == false ]]; then
-        if [[ -f "${TITLEBARS_PKGBUILD_DIR}/PKGBUILD" ]]; then
+        if pacman -S --needed --noconfirm omarchy-hyprland-titlebars 2>/dev/null; then
+          log_ok "[✓] omarchy-hyprland-titlebars (estable) instalado."
+        elif [[ -f "${TITLEBARS_PKGBUILD_DIR}/PKGBUILD" ]]; then
+          log_info "Fallback: compilando omarchy-hyprland-titlebars-git contra hyprland-git..."
           tmp_tb="$(mktemp -d "${TMPDIR:-/tmp}/omarchy-titlebars-git.XXXXXX")"
           CLEANUP_ITEMS+=("$tmp_tb")
           cp "${TITLEBARS_PKGBUILD_DIR}/PKGBUILD" "$tmp_tb/PKGBUILD"
@@ -457,7 +466,7 @@ if [[ "$SKIP_BUILDS" == false ]]; then
           fi
           pacman -U --noconfirm "$tmp_tb"/omarchy-hyprland-titlebars-git-*.pkg.tar.zst
         else
-          log_warn "No se encontró ${TITLEBARS_PKGBUILD_DIR}/PKGBUILD; omitiendo rebuild de titlebars."
+          log_warn "No se encontró ${TITLEBARS_PKGBUILD_DIR}/PKGBUILD; omitiendo titlebars."
         fi
       fi
     fi
