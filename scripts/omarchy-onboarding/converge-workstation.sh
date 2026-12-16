@@ -223,10 +223,19 @@ SECRETS_ARCHIVE="${REPO_ROOT}/scripts/secrets/secrets.tar.gz.age"
 if [[ -f "$SECRETS_ARCHIVE" && -x "$SECRETS_SCRIPT" && "$DRY_RUN" == false ]]; then
   if [[ "$UNLOCK_SECRETS" == true || ! -f "/etc/rclone/rclone.conf" || ! -f "$INVOKING_HOME/.ssh/id_ed25519" ]]; then
     log_info "Desbloqueando paquete de secretos cifrados (${SECRETS_ARCHIVE})..."
-    bash "$SECRETS_SCRIPT" "$SECRETS_ARCHIVE" || log_warn "[!] No se pudo descifrar el paquete de secretos (verifique su clave de age)."
+    if ! bash "$SECRETS_SCRIPT" "$SECRETS_ARCHIVE"; then
+      log_err "El desbloqueo de secretos (age) falló. Los secretos son indispensables para continuar."
+      log_err "Verifica la passphrase e intenta de nuevo. Reintento manual:"
+      log_err "  ${SECRETS_SCRIPT} ${SECRETS_ARCHIVE}"
+      exit 1
+    fi
   else
     log_ok "[✓] ya los secretos esenciales (/etc/rclone/rclone.conf y ~/.ssh) están presentes (usa --unlock-secrets para re-desbloquear)."
   fi
+elif [[ "$DRY_RUN" == false && ( ! -f "/etc/rclone/rclone.conf" || ! -f "$INVOKING_HOME/.ssh/id_ed25519" ) ]]; then
+  log_err "Faltan secretos esenciales (/etc/rclone/rclone.conf o ~/.ssh/id_ed25519) y no se encontró el paquete/ script de desbloqueo."
+  log_err "Los secretos son indispensables. Restaura ${SECRETS_ARCHIVE} y ${SECRETS_SCRIPT} antes de continuar."
+  exit 1
 fi
 
 # 1.2 Fix Intel i915 (FIFO Underrun / SAGV) y OCR global
