@@ -374,68 +374,91 @@ else
   log_ok "[✓] ya los paquetes AUR de '${TARGET_USER}' (mpvpaper, maplemono-ttf, elio-bin) están instalados."
 fi
 
-# Stack hyprland-git + hyprlock-git + omarchy-hyprland-titlebars-git (en 2 etapas solo si falta)
+# Stack hyprland-git + hyprlock-git + omarchy-hyprland-titlebars-git
+# Granular: solo recompila/instala lo que falta para evitar rebuilds masivos
+# cuando hyprland-git/hyprlock-git ya están presentes.
 if [[ "$SKIP_BUILDS" == false ]]; then
-  if pacman -Q hyprland-git hyprlock-git omarchy-hyprland-titlebars-git >/dev/null 2>&1 \
-     && [[ -f /usr/include/hyprland/src/ipc/s1/S1.hpp ]]; then
+  need_hyprland_core=false
+  need_titlebars=false
+  pacman -Q hyprland-git hyprlock-git >/dev/null 2>&1 || need_hyprland_core=true
+  # El -git aporta headers (/usr/include/hyprland); titlebars se recompila contra ellos.
+  [[ -f /usr/include/hyprland/src/ipc/s1/S1.hpp ]] || need_hyprland_core=true
+  if ! pacman -Q omarchy-hyprland-titlebars-git >/dev/null 2>&1; then
+    need_titlebars=true
+  fi
+
+  if [[ "$need_hyprland_core" == false && "$need_titlebars" == false ]]; then
     log_ok "[✓] ya el stack hyprland-git + hyprlock-git + omarchy-hyprland-titlebars-git está instalado."
   else
-    log_change "[CAMBIO] Migrando en 2 etapas a hyprland-git + hyprlock-git + omarchy-hyprland-titlebars-git..."
-    CHANGES=$((CHANGES + 1))
     if [[ "$DRY_RUN" == false ]]; then
       if ! command -v yay >/dev/null 2>&1; then
         log_err "Se requiere 'yay' para compilar el stack hyprland-git."
         exit 1
       fi
+    fi
 
-      # Snapshot Btrfs preventivo si snapper está configurado
-      if command -v snapper >/dev/null 2>&1 && snapper list-configs 2>/dev/null | awk '{print $1}' | grep -qx root; then
-        snapper create -d "pre hyprland-git (install-alexsh)" || true
+    # Etapa 1/2: librerías + core hyprland-git/hyprlock-git (solo si faltan)
+    if [[ "$need_hyprland_core" == true ]]; then
+      log_change "[CAMBIO] Instalando stack hyprland-git + hyprlock-git (librerías -git)..."
+      CHANGES=$((CHANGES + 1))
+      if [[ "$DRY_RUN" == false ]]; then
+        # Snapshot Btrfs preventivo si snapper está configurado
+        if command -v snapper >/dev/null 2>&1 && snapper list-configs 2>/dev/null | awk '{print $1}' | grep -qx root; then
+          snapper create -d "pre hyprland-git (install-alexsh)" || true
+        fi
+
+        # Retirar solo las librerías estables instaladas que colisionan con -git
+        stable_conflicts=()
+        for spkg in hyprutils hyprlang hyprgraphics hyprcursor aquamarine hyprland-guiutils hyprwire hyprtoolkit; do
+          # `pacman -Qq` también resuelve Provides (p. ej. hyprutils imprime
+          # hyprutils-git). Solo se retira el paquete realmente instalado, no
+          # el nombre estable cuando proviene una variante -git.
+          if pacman -Qq "$spkg" 2>/dev/null | grep -qx "$spkg"; then
+            stable_conflicts+=("$spkg")
+          fi
+        done
+        if [[ ${#stable_conflicts[@]} -gt 0 ]]; then
+          pacman -Rdd --noconfirm "${stable_conflicts[@]}"
+        fi
+
+        # Compilar e instalar librerías -git en orden limpio
+        git_libs=(
+          hyprland-protocols-git hyprwayland-scanner-git udis86-git
+          hyprutils-git hyprlang-git hyprgraphics-git hyprtoolkit-git
+          hyprwire-git hyprcursor-git hyprland-guiutils-git aquamarine-git
+        )
+        sudo -u "$AUR_BUILDER" -H yay -S --needed --noconfirm "${git_libs[@]}"
+
+        # Reemplazar hyprland y hyprlock estables por sus variantes -git
+        for core_pkg in hyprland hyprlock; do
+          if pacman -Qq "$core_pkg" 2>/dev/null | grep -qx "$core_pkg"; then
+            pacman -Rdd --noconfirm "$core_pkg"
+          fi
+        done
+        sudo -u "$AUR_BUILDER" -H yay -S --needed --noconfirm hyprland-git hyprlock-git
       fi
+    else
+      log_ok "[✓] ya hyprland-git + hyprlock-git están instalados; se omite recompilación de librerías -git."
+    fi
 
-      # Etapa 1: retirar solo las librerías estables instaladas que colisionan con -git
-      stable_conflicts=()
-      for spkg in hyprutils hyprlang hyprgraphics hyprcursor aquamarine hyprland-guiutils hyprwire hyprtoolkit; do
-        # `pacman -Qq` también resuelve Provides (p. ej. hyprutils imprime
-        # hyprutils-git). Solo se retira el paquete realmente instalado, no
-        # el nombre estable cuando proviene una variante -git.
-        if pacman -Qq "$spkg" 2>/dev/null | grep -qx "$spkg"; then
-          stable_conflicts+=("$spkg")
+    # Etapa 3: compilar e instalar omarchy-hyprland-titlebars-git contra hyprland-git
+    if [[ "$need_titlebars" == true ]]; then
+      log_change "[CAMBIO] Compilando omarchy-hyprland-titlebars-git contra hyprland-git..."
+      CHANGES=$((CHANGES + 1))
+      if [[ "$DRY_RUN" == false ]]; then
+        if [[ -f "${TITLEBARS_PKGBUILD_DIR}/PKGBUILD" ]]; then
+          tmp_tb="$(mktemp -d "${TMPDIR:-/tmp}/omarchy-titlebars-git.XXXXXX")"
+          CLEANUP_ITEMS+=("$tmp_tb")
+          cp "${TITLEBARS_PKGBUILD_DIR}/PKGBUILD" "$tmp_tb/PKGBUILD"
+          chown -R "${AUR_BUILDER}:$(id -gn "$AUR_BUILDER")" "$tmp_tb"
+          sudo -u "$AUR_BUILDER" -H bash -c "cd '$tmp_tb' && makepkg -sf --noconfirm"
+          if pacman -Qq omarchy-hyprland-titlebars 2>/dev/null | grep -qx omarchy-hyprland-titlebars; then
+            pacman -Rdd --noconfirm omarchy-hyprland-titlebars
+          fi
+          pacman -U --noconfirm "$tmp_tb"/omarchy-hyprland-titlebars-git-*.pkg.tar.zst
+        else
+          log_warn "No se encontró ${TITLEBARS_PKGBUILD_DIR}/PKGBUILD; omitiendo rebuild de titlebars."
         fi
-      done
-      if [[ ${#stable_conflicts[@]} -gt 0 ]]; then
-        pacman -Rdd --noconfirm "${stable_conflicts[@]}"
-      fi
-
-      # Compilar e instalar librerías -git en orden limpio
-      git_libs=(
-        hyprland-protocols-git hyprwayland-scanner-git udis86-git
-        hyprutils-git hyprlang-git hyprgraphics-git hyprtoolkit-git
-        hyprwire-git hyprcursor-git hyprland-guiutils-git aquamarine-git
-      )
-      sudo -u "$AUR_BUILDER" -H yay -S --needed --noconfirm "${git_libs[@]}"
-
-      # Etapa 2: reemplazar hyprland y hyprlock estables por sus variantes -git
-      for core_pkg in hyprland hyprlock; do
-        if pacman -Qq "$core_pkg" 2>/dev/null | grep -qx "$core_pkg"; then
-          pacman -Rdd --noconfirm "$core_pkg"
-        fi
-      done
-      sudo -u "$AUR_BUILDER" -H yay -S --needed --noconfirm hyprland-git hyprlock-git
-
-      # Etapa 3: compilar e instalar omarchy-hyprland-titlebars-git contra hyprland-git
-      if [[ -f "${TITLEBARS_PKGBUILD_DIR}/PKGBUILD" ]]; then
-        tmp_tb="$(mktemp -d "${TMPDIR:-/tmp}/omarchy-titlebars-git.XXXXXX")"
-        CLEANUP_ITEMS+=("$tmp_tb")
-        cp "${TITLEBARS_PKGBUILD_DIR}/PKGBUILD" "$tmp_tb/PKGBUILD"
-        chown -R "${AUR_BUILDER}:$(id -gn "$AUR_BUILDER")" "$tmp_tb"
-        sudo -u "$AUR_BUILDER" -H bash -c "cd '$tmp_tb' && makepkg -sf --noconfirm"
-        if pacman -Qq omarchy-hyprland-titlebars 2>/dev/null | grep -qx omarchy-hyprland-titlebars; then
-          pacman -Rdd --noconfirm omarchy-hyprland-titlebars
-        fi
-        pacman -U --noconfirm "$tmp_tb"/omarchy-hyprland-titlebars-git-*.pkg.tar.zst
-      else
-        log_warn "No se encontró ${TITLEBARS_PKGBUILD_DIR}/PKGBUILD; omitiendo rebuild de titlebars."
       fi
     fi
   fi

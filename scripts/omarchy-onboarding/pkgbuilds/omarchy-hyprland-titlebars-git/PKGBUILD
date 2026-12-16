@@ -14,6 +14,12 @@ sha256sums=('SKIP')
 
 prepare() {
   cd "$srcdir/omarchy-hyprland-titlebars"
+  # Compat: hyprland-git >=0.57 movió InputManager.hpp (managers/input -> input)
+  if grep -rl 'hyprland/src/managers/input/InputManager.hpp' . 2>/dev/null | grep -q .; then
+    grep -rl 'hyprland/src/managers/input/InputManager.hpp' . | while IFS= read -r f; do
+      sed -i 's#hyprland/src/managers/input/InputManager.hpp#hyprland/src/input/InputManager.hpp#g' "$f"
+    done
+  fi
   if grep -q 'presentation().rounding() +' barDeco.cpp; then
     sed -i 's/presentation().rounding() +/presentation().rounding().max() +/' barDeco.cpp
   fi
