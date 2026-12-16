@@ -465,6 +465,96 @@ for u in "${UNIQUE_USERS[@]}"; do
   done
 done
 
+# 0.2 Prerrequisitos bootstrap: ravn-git-bare-clone + git-setup (gh configurado)
+# Se instalan DESPUÉS de configurar sudo sin contraseña (0.1) para que
+# `makepkg -si` no pida contraseña. Luego se lanza git-setup para garantizar
+# GitHub CLI autenticado en la sesión de instalación.
+ensure_bootstrap_tool() {
+  local name="$1" pkg="$2" url="$3" bin_check="$4"
+  if command -v "$bin_check" >/dev/null 2>&1; then
+    log_ok "[✓] ya ${name} está instalado (${bin_check})."
+    return 0
+  fi
+  log_change "[CAMBIO] Instalando prerrequisito bootstrap: ${name} (${url})..."
+  CHANGES=$((CHANGES + 1))
+  if [[ "$DRY_RUN" == true ]]; then
+    run bash -lc "git clone ${url} /tmp/${name}-arch && cd /tmp/${name}-arch && make install"
+    return 0
+  fi
+  # Asegurar dependencias mínimas para clonar/construir (pacman/makepkg).
+  pacman -S --needed --noconfirm git base-devel >/dev/null 2>&1 || true
+
+  local bootstrap_dir="${USER_HOME}/.cache/omarchy-bootstrap"
+  local repo_dir="${bootstrap_dir}/$(basename "$url" .git)"
+  mkdir -p "$bootstrap_dir"
+  chown "$INVOKING_USER":"$INVOKING_USER" "$bootstrap_dir" 2>/dev/null || true
+
+  if [[ -d "$repo_dir/.git" ]]; then
+    chown -R "$INVOKING_USER":"$INVOKING_USER" "$repo_dir" 2>/dev/null || true
+    as_invoker git -C "$repo_dir" pull --ff-only origin master >/dev/null 2>&1 ||       as_invoker git -C "$repo_dir" pull --ff-only origin main >/dev/null 2>&1 || true
+  else
+    rm -rf "$repo_dir"
+    as_invoker git clone "$url" "$repo_dir"
+  fi
+  chown -R "$INVOKING_USER":"$INVOKING_USER" "$repo_dir" 2>/dev/null || true
+
+  # makepkg no debe ejecutarse como root; sudo ya es NOPASSWD (0.1).
+  as_invoker bash -lc "cd $(printf '%q' "$repo_dir") && make install"
+  if command -v "$bin_check" >/dev/null 2>&1; then
+    log_ok "[✓] ${name} instalado correctamente."
+  else
+    log_err "No se pudo instalar ${name} (${bin_check} no quedó disponible)."
+    exit 1
+  fi
+}
+
+# Definir as_invoker temprano (también se usa en 0.3) si aún no existe.
+if ! declare -F as_invoker >/dev/null 2>&1; then
+  as_invoker() {
+    if [[ $EUID -eq 0 && "$INVOKING_USER" != "root" ]]; then
+      sudo -u "$INVOKING_USER" env HOME="$USER_HOME" "$@"
+    else
+      env "$@"
+    fi
+  }
+fi
+
+ensure_bootstrap_tool "ravn-git-bare-clone" "ravn-git-bare-clone" \
+  "https://github.com/robert-flo/ravn-git-bare-clone-arch" "ravn-wt"
+ensure_bootstrap_tool "git-setup" "git-setup" \
+  "https://github.com/robert-flo/pj-domina-rf-git-setup-arch.git" "git-setup"
+
+# Lanzar git-setup para configurar Git/GitHub CLI en la sesión de instalación.
+# Esto garantiza gh autenticado antes de la sync de forks (0.3).
+if [[ "$DRY_RUN" == true ]]; then
+  log_info "[DRY-RUN] Se lanzaría 'git-setup setup' para configurar GitHub CLI."
+elif ! as_invoker gh auth status >/dev/null 2>&1; then
+  if [[ -t 0 && -t 1 ]]; then
+    log_info "GitHub CLI no autenticado. Lanzando 'git-setup setup' para configurar la sesión..."
+    if ! as_invoker bash -lc 'git-setup setup </dev/tty'; then
+      # Fallback interactivo completo si el subcomando no cubre el caso.
+      log_info "Reintentando con menú interactivo de git-setup..."
+      if ! as_invoker bash -lc 'git-setup </dev/tty'; then
+        log_err "git-setup terminó con error. GitHub CLI es requerido para continuar la instalación."
+        log_err "Vuelve a ejecutar 'git-setup' y luego relanza: make install"
+        exit 1
+      fi
+    fi
+    if ! as_invoker gh auth status >/dev/null 2>&1; then
+      log_err "GitHub CLI sigue sin autenticarse tras ejecutar git-setup."
+      log_err "Completa la autenticación con 'git-setup setup' (o 'gh auth login -h github.com') y relanza: make install"
+      exit 1
+    fi
+    log_ok "[✓] GitHub CLI autenticado correctamente para '$INVOKING_USER'."
+  else
+    log_err "GitHub CLI no autenticado y no hay TTY para lanzar 'git-setup'."
+    log_err "Ejecuta 'git-setup setup' manualmente y relanza: make install"
+    exit 1
+  fi
+else
+  log_ok "[✓] ya GitHub CLI está autenticado para '$INVOKING_USER'."
+fi
+
 # 0.2 Despliegue declarativo de /etc/forkhub/repos.d/*.conf
 if [[ -d "$FORKHUB_REPO_CONFS" ]]; then
   shopt -s nullglob
@@ -501,12 +591,13 @@ if [[ -d "$FORKHUB_REPO_CONFS" ]]; then
 fi
 
 # 0.3 Auditoría y sincronización previa de forks contra upstream
+# (gh ya quedó autenticado por git-setup en 0.2, o ya lo estaba).
 if [[ "$SKIP_FORK_SYNC" == true ]]; then
   log_info "Omitiendo auditoría y sincronización previa de forks (--skip-fork-sync)."
 elif [[ "$DRY_RUN" == true ]]; then
   log_info "[DRY-RUN] Se auditarían y sincronizarían los forks contra upstream mediante forkhub upstream y forkhub sync-upstream --all."
 elif [[ -x "$FORKHUB_BIN" ]] && command -v gh >/dev/null 2>&1; then
-  as_invoker() {
+  as_invoker_fh() {
     if [[ $EUID -eq 0 && "$INVOKING_USER" != "root" ]]; then
       sudo -u "$INVOKING_USER" env HOME="$USER_HOME" FORKHUB_CONF_DIR="$FORKHUB_SYS_DIR" "$@"
     else
@@ -514,29 +605,18 @@ elif [[ -x "$FORKHUB_BIN" ]] && command -v gh >/dev/null 2>&1; then
     fi
   }
 
-  if ! as_invoker gh auth status >/dev/null 2>&1; then
-    if [[ -t 0 && -x "$SECRETS_UNLOCK_BIN" ]]; then
-      log_info "Sesión de GitHub CLI no detectada para '$INVOKING_USER'. Ejecutando desbloqueo de secretos (age)..."
-      if ! as_invoker bash "$SECRETS_UNLOCK_BIN"; then
-        log_err "El desbloqueo de secretos (age) falló. Los secretos son indispensables para continuar."
-        log_err "Verifica la passphrase e intenta de nuevo. Si necesitas reintentar manualmente:"
-        log_err "  ${SECRETS_UNLOCK_BIN}"
-        exit 1
-      fi
-    else
-      log_info "GitHub CLI no autenticado para '$INVOKING_USER' y no hay sesión interactiva para desbloquear secretos; se omite sincronización previa de forks."
-    fi
-  fi
-
-  if as_invoker gh auth status >/dev/null 2>&1; then
+  if as_invoker_fh gh auth status >/dev/null 2>&1; then
     log_info "Auditando y sincronizando forks contra upstream antes de la instalación..."
-    as_invoker "$FORKHUB_BIN" upstream || true
-    as_invoker "$FORKHUB_BIN" sync-upstream --all || true
+    as_invoker_fh "$FORKHUB_BIN" upstream || true
+    as_invoker_fh "$FORKHUB_BIN" sync-upstream --all || true
     log_ok "[✓] ya la flota de forks fue verificada y sincronizada contra upstream."
   else
-    log_info "GitHub CLI no autenticado para '$INVOKING_USER'; se omite sincronización previa de forks contra upstream."
-    log_info "(Los secretos ya fueron aplicados si el desbloqueo se ejecutó; re-autentica gh si necesitas sync de forks: gh auth login -h github.com)"
+    log_err "GitHub CLI no autenticado para '$INVOKING_USER'. 'git-setup' debió configurarlo en el paso 0.2."
+    log_err "Ejecuta 'git-setup' (o 'gh auth login -h github.com') y relanza: make install"
+    exit 1
   fi
+elif [[ ! -x "$FORKHUB_BIN" ]]; then
+  log_info "forkhub no disponible ($FORKHUB_BIN); se omite sincronización previa de forks."
 fi
 
 # ------------------------------------------------------------------------------
