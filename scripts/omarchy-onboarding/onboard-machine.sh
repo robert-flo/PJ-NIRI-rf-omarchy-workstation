@@ -524,10 +524,7 @@ elif [[ -x "$FORKHUB_BIN" ]] && command -v gh >/dev/null 2>&1; then
         exit 1
       fi
     else
-      log_err "GitHub CLI no autenticado para '$INVOKING_USER' y no hay sesión interactiva para desbloquear secretos."
-      log_err "Los secretos son indispensables. Ejecuta manualmente antes de continuar:"
-      log_err "  ${SECRETS_UNLOCK_BIN}"
-      exit 1
+      log_info "GitHub CLI no autenticado para '$INVOKING_USER' y no hay sesión interactiva para desbloquear secretos; se omite sincronización previa de forks."
     fi
   fi
 
@@ -537,9 +534,8 @@ elif [[ -x "$FORKHUB_BIN" ]] && command -v gh >/dev/null 2>&1; then
     as_invoker "$FORKHUB_BIN" sync-upstream --all || true
     log_ok "[✓] ya la flota de forks fue verificada y sincronizada contra upstream."
   else
-    log_err "GitHub CLI sigue sin autenticarse para '$INVOKING_USER' después del desbloqueo de secretos."
-    log_err "Los secretos son indispensables. Verifica el contenido de secrets.tar.gz.age y vuelve a intentar."
-    exit 1
+    log_info "GitHub CLI no autenticado para '$INVOKING_USER'; se omite sincronización previa de forks contra upstream."
+    log_info "(Los secretos ya fueron aplicados si el desbloqueo se ejecutó; re-autentica gh si necesitas sync de forks: gh auth login -h github.com)"
   fi
 fi
 
