@@ -26,13 +26,14 @@ fallo(){ echo "  [FALLO] $*"; FALLOS=$((FALLOS+1)); }
 
 # 1. Staging falso con entradas ocultas y normales
 SRC="$W/src"
-mkdir -p "$SRC"/{.gnupg/private-keys-v1.d,.ssh,.grokbot,rclone,gh}
+mkdir -p "$SRC"/{.gnupg/private-keys-v1.d,.ssh,.grokbot,rclone,gh,honcho}
 echo k > "$SRC/.gnupg/private-keys-v1.d/a.key"
 echo id > "$SRC/.ssh/id_ed25519"
 echo cfg > "$SRC/.ssh/.oculto-dentro"
 echo t > "$SRC/.grokbot/token"
 echo r > "$SRC/rclone/rclone.conf"
 echo h > "$SRC/gh/hosts.yml"
+echo hc > "$SRC/honcho/api-key"
 AGEF="$W/secrets.tar.gz.age"
 
 echo "[1] cifrar-secretos.sh"
@@ -41,7 +42,7 @@ bash "$S/cifrar-secretos.sh" "$SRC" "$AGEF" >/dev/null
 echo "[2] desbloquear-secretos.sh --export-staging"
 STG="$W/staging"
 bash "$S/desbloquear-secretos.sh" --export-staging "$STG" "$AGEF" >/dev/null
-for p in .gnupg/private-keys-v1.d/a.key .ssh/id_ed25519 .ssh/.oculto-dentro .grokbot/token rclone/rclone.conf gh/hosts.yml; do
+for p in .gnupg/private-keys-v1.d/a.key .ssh/id_ed25519 .ssh/.oculto-dentro .grokbot/token rclone/rclone.conf gh/hosts.yml honcho/api-key; do
     [[ -f "$STG/$p" ]] && ok "exportado $p" || fallo "falta $p en el staging"
 done
 
@@ -54,7 +55,7 @@ else
 fi
 STG2="$W/staging2"
 bash "$S/desbloquear-secretos.sh" --export-staging "$STG2" "$AGEF" >/dev/null
-for p in .gnupg/private-keys-v1.d/a.key .ssh/id_ed25519 .grokbot/token; do
+for p in .gnupg/private-keys-v1.d/a.key .ssh/id_ed25519 .grokbot/token honcho/api-key; do
     [[ -f "$STG2/$p" ]] && ok "ida y vuelta conserva $p" || fallo "ida y vuelta perdió $p"
 done
 

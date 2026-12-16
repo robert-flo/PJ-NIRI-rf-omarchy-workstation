@@ -124,8 +124,8 @@ if [[ -f "$TMP_DIR/rclone/rclone.conf" ]]; then
     echo "   [✓] /etc/rclone/rclone.conf desplegado (0660 root:wheel)."
 fi
 
-# 3. Desplegar Git Suite, SSH y GitHub CLI a todos los usuarios gestionados y /etc/skel
-echo "[3/6] Aprovisionando SSH y GitHub CLI a usuarios y /etc/skel..."
+# 3. Desplegar SSH, GitHub CLI y Honcho a los usuarios gestionados y /etc/skel
+echo "[3/6] Aprovisionando SSH, GitHub CLI y Honcho a usuarios y /etc/skel..."
 
 USERS=(/home/* /etc/skel)
 
@@ -164,6 +164,12 @@ for target in "${USERS[@]}"; do
         [[ -f "$target/.config/gh/config.yml" ]] && sudo chmod 600 "$target/.config/gh/config.yml"
     fi
 
+    # D. Honcho MCP API key (solo niri y niri-classic, alineado con rf-dotfiles)
+    if [[ -f "$TMP_DIR/honcho/api-key" && ( "$user_name" == "niri" || "$user_name" == "niri-classic" ) ]]; then
+        sudo mkdir -p "$target/.config/honcho"
+        sudo install -m 600 "$TMP_DIR/honcho/api-key" "$target/.config/honcho/api-key"
+        sudo chmod 700 "$target/.config/honcho"
+    fi
 
     # Ajustar propiedad del usuario
     if [[ "$target" != "/etc/skel" ]]; then
