@@ -60,7 +60,27 @@ if [[ -n "${AGE_PASSPHRASE:-}" ]]; then
         echo "ERROR: AGE_PASSPHRASE no descifra '$ENCRYPTED_FILE'."; exit 1; }
 else
     # Descifrar no ofrece autogenerar; el prompt de age es seguro aquí.
-    age -d -o "$TMP_DIR/bundle.tar.gz" "$ENCRYPTED_FILE"
+    # age pide la passphrase por TTY: así `make install` la solicita durante
+    # su ejecución sin pasos manuales previos. Reintentamos en TTY interactiva.
+    intentos=0
+    max_intentos=3
+    while true; do
+        intentos=$((intentos + 1))
+        if age -d -o "$TMP_DIR/bundle.tar.gz" "$ENCRYPTED_FILE"; then
+            break
+        fi
+        rm -f "$TMP_DIR/bundle.tar.gz"
+        if [[ ! -t 0 && ! -t 1 ]]; then
+            echo "ERROR: No se pudo descifrar '$ENCRYPTED_FILE' (sin TTY para pedir passphrase)."
+            exit 1
+        fi
+        if [[ $intentos -ge $max_intentos ]]; then
+            echo "ERROR: No se pudo descifrar '$ENCRYPTED_FILE' tras $max_intentos intentos."
+            exit 1
+        fi
+        echo ""
+        echo "[!] Passphrase incorrecta (intento $intentos/$max_intentos). Intenta de nuevo."
+    done
 fi
 
 tar -xzf "$TMP_DIR/bundle.tar.gz" -C "$TMP_DIR"
