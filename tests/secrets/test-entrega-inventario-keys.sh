@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# test-entrega-inventario-keys.sh: pruebas de entrega por usuario del inventario
-# haku-keys al desbloquear (Spec #237, Issue #239).
+# test-entrega-inventario-keys.sh: pruebas de entrega y retiro por usuario del
+# inventario haku-keys al desbloquear (Spec #237, Issues #239 y #240).
 #
 # Prueba únicamente la interfaz pública (desbloquear-secretos.sh descifrando un
 # paquete falso creado con cifrar-secretos.sh) usando homes falsos y stubs en
@@ -478,6 +478,89 @@ if [[ -z "$(find "$HOME_ROOT2" "$SKEL_DIR2" -name 'haku-keys' 2>/dev/null)" ]]; 
 else
     fallo "haku-keys/ vacío: se creó .config/haku-keys indebidamente"
 fi
+
+echo "[7] Retiro parcial: al quitar niri-classic.json del paquete y volver a desbloquear, solo se borra su copia instalada"
+NOTA_CLASSIC="$HOME_ROOT/niri-classic/.config/haku-keys/nota.txt"
+echo "archivo ajeno que debe sobrevivir" > "$NOTA_CLASSIC"
+STAGING_RETIRO="$W/staging-retiro-1"
+bash "$S/desbloquear-secretos.sh" --export-staging "$STAGING_RETIRO" "$AGEF" </dev/null >"$W/export-retiro-1.log" 2>&1
+rm -f "$STAGING_RETIRO/haku-keys/niri-classic.json"
+RECIFRAR_PERMITIR_PERDIDA=1 bash "$S/recifrar-interactivo.sh" "$STAGING_RETIRO" "$AGEF" </dev/null >"$W/recifrar-retiro-1.log" 2>&1
+
+LOG_RET1="$W/desbloquear-retiro-1.log"
+: > "$SUDO_LOG"
+if bash "$S/desbloquear-secretos.sh" "$AGEF" </dev/null >"$LOG_RET1" 2>&1; then
+    ok "desbloqueo tras retirar niri-classic.json terminó con éxito"
+else
+    fallo "desbloqueo tras retirar niri-classic.json falló"
+    cat "$LOG_RET1"
+fi
+
+if [[ ! -e "$HOME_ROOT/niri-classic/.config/haku-keys/niri-classic.json" ]]; then
+    ok "niri-classic: copia instalada niri-classic.json fue eliminada"
+else
+    fallo "niri-classic: copia instalada niri-classic.json sigue existiendo"
+fi
+
+if [[ -d "$HOME_ROOT/niri-classic/.config/haku-keys" && -f "$NOTA_CLASSIC" ]] \
+    && grep -Fxq "archivo ajeno que debe sobrevivir" "$NOTA_CLASSIC"; then
+    ok "niri-classic: directorio .config/haku-keys y archivo hermano nota.txt siguen intactos"
+else
+    fallo "niri-classic: se alteró el directorio .config/haku-keys o el archivo hermano nota.txt"
+fi
+
+verificar_entrega_usuario "niri" "niri-classic" "$SRC/haku-keys/niri.json"
+
+echo "[8] Idempotencia tras retiro: segundo desbloqueo no falla ni altera nada"
+SNAP_RET_1="$(snapshot_arbol "$HOME_ROOT")"
+LOG_RET2="$W/desbloquear-retiro-2.log"
+if bash "$S/desbloquear-secretos.sh" "$AGEF" </dev/null >"$LOG_RET2" 2>&1; then
+    ok "segundo desbloqueo tras retiro terminó con éxito"
+else
+    fallo "segundo desbloqueo tras retiro falló"
+    cat "$LOG_RET2"
+fi
+SNAP_RET_2="$(snapshot_arbol "$HOME_ROOT")"
+if [[ "$SNAP_RET_1" == "$SNAP_RET_2" ]]; then
+    ok "estado tras segundo desbloqueo post-retiro es idéntico"
+else
+    fallo "el estado cambió en el segundo desbloqueo post-retiro"
+    diff -u <(printf '%s\n' "$SNAP_RET_1") <(printf '%s\n' "$SNAP_RET_2") || true
+fi
+
+echo "[9] Retiro total: al eliminar toda la carpeta haku-keys/ del paquete, se borra también la copia instalada de niri"
+STAGING_RETIRO_TOTAL="$W/staging-retiro-total"
+bash "$S/desbloquear-secretos.sh" --export-staging "$STAGING_RETIRO_TOTAL" "$AGEF" </dev/null >"$W/export-retiro-total.log" 2>&1
+rm -rf "$STAGING_RETIRO_TOTAL/haku-keys"
+RECIFRAR_PERMITIR_PERDIDA=1 bash "$S/recifrar-interactivo.sh" "$STAGING_RETIRO_TOTAL" "$AGEF" </dev/null >"$W/recifrar-retiro-total.log" 2>&1
+
+LOG_RET_TOTAL="$W/desbloquear-retiro-total.log"
+if bash "$S/desbloquear-secretos.sh" "$AGEF" </dev/null >"$LOG_RET_TOTAL" 2>&1; then
+    ok "desbloqueo tras eliminar haku-keys/ del paquete terminó con éxito"
+else
+    fallo "desbloqueo tras eliminar haku-keys/ del paquete falló"
+    cat "$LOG_RET_TOTAL"
+fi
+
+if [[ ! -e "$HOME_ROOT/niri/.config/haku-keys/niri.json" ]]; then
+    ok "niri: copia instalada niri.json fue eliminada al retirar haku-keys/"
+else
+    fallo "niri: copia instalada niri.json sigue existiendo tras retirar haku-keys/"
+fi
+
+if [[ -d "$HOME_ROOT/niri/.config/haku-keys" && -f "$NOTA_CLASSIC" ]]; then
+    ok "directorios .config/haku-keys y archivo hermano nota.txt permanecen intactos"
+else
+    fallo "se eliminó inesperadamente el directorio .config/haku-keys o nota.txt"
+fi
+
+for key_prohibida in "$KEY_NIRI" "$KEY_CLASSIC" "$KEY_FANTASMA"; do
+    if grep -Fq "$key_prohibida" "$LOG_RET1" "$LOG_RET2" "$LOG_RET_TOTAL"; then
+        fallo "salida de retiro filtró el valor de key '$key_prohibida'"
+    else
+        ok "salidas de retiro no filtran valor de key"
+    fi
+done
 
 SHM_DESPUES="$(contar_shm)"
 if [[ "$SHM_DESPUES" -le "$SHM_ANTES" ]]; then
