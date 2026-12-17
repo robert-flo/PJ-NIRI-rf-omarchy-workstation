@@ -174,8 +174,136 @@ listar_tar() {
     tar -tzf "$1" | sed -e 's|^\./||' -e 's|/$||' | grep -v '^\.\?$' | LC_ALL=C sort -u
 }
 
+# validar_inventario_keys <staging>
+# Valida haku-keys/<usuario>.json dentro del staging antes de cifrar.
+# Si no existe haku-keys/, retorna 0 (sin cambios respecto al flujo actual).
+# Si falla, reporta archivos y entradas en stderr (nunca valores de apiKey)
+# y retorna 1 (cifrar_paquete_seguro lo traduce a código de salida 5).
+validar_inventario_keys() {
+    local src="$1"
+    python3 - "$src" <<'PY'
+import datetime
+import json
+import os
+import re
+import sys
+
+src = sys.argv[1]
+inv_dir = os.path.join(src, "haku-keys")
+
+if not os.path.exists(inv_dir) and not os.path.islink(inv_dir):
+    sys.exit(0)
+
+errores = []
+
+if not os.path.isdir(inv_dir):
+    errores.append("haku-keys: debe ser un directorio")
+else:
+    claves_vistas = {}
+    campos_requeridos = ("usuario", "harness", "apiKey", "cuentaFacturacion", "rotadaEl")
+    re_fecha = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+    def texto_no_vacio(v):
+        return isinstance(v, str) and bool(v.strip())
+
+    for nombre in sorted(os.listdir(inv_dir)):
+        rel = f"haku-keys/{nombre}"
+        ruta = os.path.join(inv_dir, nombre)
+
+        if os.path.islink(ruta) or not os.path.isfile(ruta):
+            errores.append(f"{rel}: debe ser un archivo regular")
+            continue
+        if not nombre.endswith(".json"):
+            errores.append(f"{rel}: entrada no permitida en haku-keys/ (debe ser <usuario>.json)")
+            continue
+        usuario_archivo = nombre[:-5]
+        if not usuario_archivo:
+            errores.append(f"{rel}: nombre de archivo inválido (falta el usuario antes de .json)")
+            continue
+
+        try:
+            with open(ruta, "r", encoding="utf-8") as f:
+                datos = json.load(f)
+        except json.JSONDecodeError as exc:
+            errores.append(
+                f"{rel}: JSON inválido (línea {exc.lineno}, columna {exc.colno})"
+            )
+            continue
+        except (OSError, UnicodeDecodeError):
+            errores.append(f"{rel}: no se pudo leer el archivo como texto UTF-8")
+            continue
+
+        if not isinstance(datos, dict):
+            errores.append(f"{rel}: el archivo debe contener un objeto JSON")
+            continue
+
+        for entrada, valor in datos.items():
+            if not isinstance(valor, dict):
+                errores.append(f"{rel} ({entrada}): la entrada debe ser un objeto JSON")
+                continue
+
+            for campo in campos_requeridos:
+                if campo not in valor:
+                    errores.append(
+                        f"{rel} ({entrada}): falta el campo obligatorio '{campo}'"
+                    )
+                elif not texto_no_vacio(valor[campo]):
+                    errores.append(
+                        f"{rel} ({entrada}): el campo '{campo}' debe ser texto no vacío"
+                    )
+
+            usuario_val = valor.get("usuario")
+            if texto_no_vacio(usuario_val):
+                if usuario_val != usuario_archivo:
+                    errores.append(
+                        f"{rel} ({entrada}): el campo 'usuario' no coincide con el archivo '{usuario_archivo}'"
+                    )
+
+            harness_val = valor.get("harness")
+            if texto_no_vacio(harness_val):
+                esperado = f"{harness_val}-{usuario_archivo}"
+                if entrada != esperado:
+                    errores.append(
+                        f"{rel} ({entrada}): nombre de entrada inválido, se esperaba '{esperado}'"
+                    )
+
+            rotada_val = valor.get("rotadaEl")
+            if texto_no_vacio(rotada_val):
+                fecha_valida = False
+                if re_fecha.fullmatch(rotada_val):
+                    try:
+                        datetime.date.fromisoformat(rotada_val)
+                        fecha_valida = True
+                    except ValueError:
+                        fecha_valida = False
+                if not fecha_valida:
+                    errores.append(
+                        f"{rel} ({entrada}): el campo 'rotadaEl' debe tener formato YYYY-MM-DD y fecha válida"
+                    )
+
+            api_key = valor.get("apiKey")
+            if texto_no_vacio(api_key):
+                clave_norm = api_key.strip()
+                if clave_norm in claves_vistas:
+                    prev_usuario, prev_rel, prev_entrada = claves_vistas[clave_norm]
+                    if prev_usuario != usuario_archivo:
+                        errores.append(
+                            f"{rel} ({entrada}): apiKey repetida con {prev_rel} ({prev_entrada})"
+                        )
+                else:
+                    claves_vistas[clave_norm] = (usuario_archivo, rel, entrada)
+
+if errores:
+    print("ERROR: inventario de keys (haku-keys) inválido:", file=sys.stderr)
+    for err in errores:
+        print(f"  - {err}", file=sys.stderr)
+    sys.exit(1)
+PY
+}
+
 # cifrar_paquete_seguro <staging> <salida.age>
 # Flujo común de recifrar-interactivo.sh y cifrar-secretos.sh:
+#   0. valida el inventario haku-keys/ si existe en el staging;
 #   1. empaqueta el staging (con ocultos) en /dev/shm;
 #   2. obtiene y verifica la frase (obtener_frase_para_recifrar);
 #   3. salvaguarda #78: si faltan entradas del paquete actual, aborta salvo
@@ -184,10 +312,16 @@ listar_tar() {
 #   5. descifra ese temporal y compara su lista con la del staging;
 #   6. respalda el paquete viejo en ${XDG_CACHE_HOME:-~/.cache}/ravn-piloto/secrets-backups;
 #   7. mv atómico (rename en el mismo filesystem).
-# Códigos: 2 = pérdida de entradas, 3 = contraseña, 4 = verificación fallida.
+# Códigos: 2 = pérdida de entradas, 3 = contraseña, 4 = verificación fallida,
+#          5 = inventario de keys inválido.
 cifrar_paquete_seguro() {
     local src="$1" out="$2" dir base work tmp_age faltan n_act n_new confirma bakdir bak
     dir="$(cd "$(dirname "$out")" && pwd)"; base="$(basename "$out")"; out="$dir/$base"
+
+    if ! validar_inventario_keys "$src"; then
+        echo "Abortado. '$out' no se modificó." >&2
+        return 5
+    fi
 
     work="$(mktemp -d --tmpdir=/dev/shm secrets-cifrar-XXXXXX)"
     chmod 700 "$work"; lf_registrar "$work"

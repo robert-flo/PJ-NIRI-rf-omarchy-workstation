@@ -127,7 +127,10 @@ fi
 # 3. Desplegar SSH, GitHub CLI y Honcho a los usuarios gestionados y /etc/skel
 echo "[3/6] Aprovisionando SSH, GitHub CLI y Honcho a usuarios y /etc/skel..."
 
-USERS=(/home/* /etc/skel)
+SECRETS_HOME_ROOT="${SECRETS_HOME_ROOT:-/home}"
+SECRETS_SKEL_DIR="${SECRETS_SKEL_DIR:-/etc/skel}"
+
+USERS=("$SECRETS_HOME_ROOT"/* "$SECRETS_SKEL_DIR")
 
 for target in "${USERS[@]}"; do
     [[ ! -d "$target" ]] && continue
@@ -172,11 +175,52 @@ for target in "${USERS[@]}"; do
     fi
 
     # Ajustar propiedad del usuario
-    if [[ "$target" != "/etc/skel" ]]; then
+    if [[ "$target" != "$SECRETS_SKEL_DIR" ]]; then
         sudo chown -R "$user_name:$user_name" "$target/.config" "$target/.ssh" 2>/dev/null || true
     fi
     echo "   [✓] Configuración aplicada a: $target"
 done
+
+# 3b. Inventario de keys por usuario (haku-keys) — nunca en /etc/skel
+if [[ -d "$TMP_DIR/haku-keys" ]]; then
+    for key_file in "$TMP_DIR/haku-keys"/*.json; do
+        [[ -f "$key_file" ]] || continue
+        usuario="$(basename "$key_file" .json)"
+        [[ -z "$usuario" ]] && continue
+        user_home="$(getent passwd "$usuario" 2>/dev/null | cut -d: -f6 || true)"
+        user_home="${user_home%/}"
+        if [[ -z "$user_home" || ! -d "$user_home" || "$user_home" == "/etc/skel" || "$user_home" == "${SECRETS_SKEL_DIR%/}" ]]; then
+            echo "   [!] Aviso: usuario '$usuario' no existe o no tiene home válido; se omite entrega de haku-keys." >&2
+            continue
+        fi
+        user_group="$(id -gn "$usuario" 2>/dev/null || echo "$usuario")"
+        if ! sudo test -d "$user_home/.config"; then
+            sudo install -d -m 700 -o "$usuario" -g "$user_group" "$user_home/.config"
+        fi
+        sudo install -d -m 700 -o "$usuario" -g "$user_group" "$user_home/.config/haku-keys"
+        sudo chmod 700 "$user_home/.config/haku-keys"
+        sudo chown "$usuario:$user_group" "$user_home/.config/haku-keys"
+        sudo install -m 600 -o "$usuario" -g "$user_group" "$key_file" "$user_home/.config/haku-keys/$usuario.json"
+        echo "   [✓] Inventario haku-keys aplicado a: $usuario"
+    done
+fi
+
+# Retirar copias instaladas de usuarios cuyo archivo ya no está en el paquete
+while IFS=: read -r -u 3 u _ uid _ _ user_home _; do
+    [[ "$uid" =~ ^[0-9]+$ ]] || continue
+    if (( uid != 0 && (uid < 1000 || uid >= 60000) )); then
+        continue
+    fi
+    user_home="${user_home%/}"
+    if [[ -z "$u" || -z "$user_home" || ! -d "$user_home" || "$user_home" == "/etc/skel" || "$user_home" == "${SECRETS_SKEL_DIR%/}" ]]; then
+        continue
+    fi
+    installed="$user_home/.config/haku-keys/$u.json"
+    if [[ ! -f "$TMP_DIR/haku-keys/$u.json" ]] && sudo test -f "$installed"; then
+        sudo rm -f "$installed"
+        echo "   [✓] Inventario haku-keys retirado de: $installed"
+    fi
+done 3< <(getent passwd)
 
 # 4. Restaurar llaves y datos personales del usuario administrador
 PRIMARY_ADMIN="${SUDO_USER:-${USER:-rollo}}"

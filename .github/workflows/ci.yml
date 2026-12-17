@@ -59,5 +59,10 @@ jobs:
           age --version
           command -v age-plugin-batchpass || echo "sin age-plugin-batchpass: se usa el respaldo pty"
           bash tests/secrets/test-export-staging-dotfiles.sh
+          bash tests/secrets/test-inventario-keys.sh
+          bash tests/secrets/test-entrega-inventario-keys.sh
       - name: Test de secretos (respaldo pty, sin plugin)
-        run: LF_SIN_BATCHPASS=1 bash tests/secrets/test-export-staging-dotfiles.sh
+        run: |
+          LF_SIN_BATCHPASS=1 bash tests/secrets/test-export-staging-dotfiles.sh
+          LF_SIN_BATCHPASS=1 bash tests/secrets/test-inventario-keys.sh
+          LF_SIN_BATCHPASS=1 bash tests/secrets/test-entrega-inventario-keys.sh
