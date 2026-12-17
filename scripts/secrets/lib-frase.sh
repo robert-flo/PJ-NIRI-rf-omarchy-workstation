@@ -203,18 +203,22 @@ else:
     campos_requeridos = ("usuario", "harness", "apiKey", "cuentaFacturacion", "rotadaEl")
     re_fecha = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
+    def texto_no_vacio(v):
+        return isinstance(v, str) and bool(v.strip())
+
     for nombre in sorted(os.listdir(inv_dir)):
-        if not nombre.endswith(".json"):
-            continue
         rel = f"haku-keys/{nombre}"
-        usuario_archivo = nombre[:-5]
         ruta = os.path.join(inv_dir, nombre)
 
+        if os.path.islink(ruta) or not os.path.isfile(ruta):
+            errores.append(f"{rel}: debe ser un archivo regular")
+            continue
+        if not nombre.endswith(".json"):
+            errores.append(f"{rel}: entrada no permitida en haku-keys/ (debe ser <usuario>.json)")
+            continue
+        usuario_archivo = nombre[:-5]
         if not usuario_archivo:
             errores.append(f"{rel}: nombre de archivo inválido (falta el usuario antes de .json)")
-            continue
-        if not os.path.isfile(ruta):
-            errores.append(f"{rel}: debe ser un archivo regular")
             continue
 
         try:
@@ -243,20 +247,20 @@ else:
                     errores.append(
                         f"{rel} ({entrada}): falta el campo obligatorio '{campo}'"
                     )
-                elif not isinstance(valor[campo], str) or not valor[campo].strip():
+                elif not texto_no_vacio(valor[campo]):
                     errores.append(
                         f"{rel} ({entrada}): el campo '{campo}' debe ser texto no vacío"
                     )
 
             usuario_val = valor.get("usuario")
-            if isinstance(usuario_val, str) and usuario_val.strip():
+            if texto_no_vacio(usuario_val):
                 if usuario_val != usuario_archivo:
                     errores.append(
                         f"{rel} ({entrada}): el campo 'usuario' no coincide con el archivo '{usuario_archivo}'"
                     )
 
             harness_val = valor.get("harness")
-            if isinstance(harness_val, str) and harness_val.strip():
+            if texto_no_vacio(harness_val):
                 esperado = f"{harness_val}-{usuario_archivo}"
                 if entrada != esperado:
                     errores.append(
@@ -264,7 +268,7 @@ else:
                     )
 
             rotada_val = valor.get("rotadaEl")
-            if isinstance(rotada_val, str) and rotada_val.strip():
+            if texto_no_vacio(rotada_val):
                 fecha_valida = False
                 if re_fecha.fullmatch(rotada_val):
                     try:
@@ -278,7 +282,7 @@ else:
                     )
 
             api_key = valor.get("apiKey")
-            if isinstance(api_key, str) and api_key.strip():
+            if texto_no_vacio(api_key):
                 clave_norm = api_key.strip()
                 if clave_norm in claves_vistas:
                     prev_usuario, prev_rel, prev_entrada = claves_vistas[clave_norm]

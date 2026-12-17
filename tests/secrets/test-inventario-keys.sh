@@ -83,7 +83,7 @@ JSON
 
 # Verifica que el comando rechaza el staging con exit 5, deja el paquete
 # intacto, menciona las cadenas esperadas y nunca imprime valores de keys.
-# Uso: esperar_rechazo <script> <staging> <bundle> <etiqueta> -- <esperado>... -- <prohibido>...
+# Uso: esperar_rechazo <script> <staging> <bundle> <etiqueta> --esperado <pat>... --prohibido <pat>...
 esperar_rechazo() {
     local script="$1" stg="$2" bundle="$3" etiqueta="$4"
     shift 4
@@ -321,7 +321,7 @@ JSON
         --prohibido "$KEY_E" "sk-prueba-classic-personal-2222"
 done
 
-echo "[8] JSON inválido, raíz no-objeto, entrada no-objeto, nombre vacío y haku-keys no-directorio"
+echo "[8] JSON inválido, raíz no-objeto, entrada no-objeto, nombre vacío, entradas no-.json/subdirectorio y haku-keys no-directorio"
 SRC_JSON_ROTO="$W/src-json-roto"
 crear_staging_base "$SRC_JSON_ROTO"
 agregar_inventario_valido "$SRC_JSON_ROTO"
@@ -381,6 +381,25 @@ printf '{"apiKey": "%s"}\n' "$KEY_NODIR" > "$SRC_NODIR/haku-keys"
 esperar_rechazo "cifrar-secretos.sh" "$SRC_NODIR" "$AGEF" "haku-keys no es directorio" \
     --esperado "haku-keys" \
     --prohibido "$KEY_NODIR"
+
+SRC_NOJSON="$W/src-no-json"
+crear_staging_base "$SRC_NOJSON"
+agregar_inventario_valido "$SRC_NOJSON"
+KEY_NOJSON="sk-prueba-typo-jsn-8885"
+printf '{"infinitary-niri": {"apiKey": "%s"}}\n' "$KEY_NOJSON" > "$SRC_NOJSON/haku-keys/niri.jsn"
+esperar_rechazo "cifrar-secretos.sh" "$SRC_NOJSON" "$AGEF" "archivo con extensión no-.json (niri.jsn)" \
+    --esperado "haku-keys/niri.jsn" \
+    --prohibido "$KEY_NOJSON" "sk-prueba-classic-personal-2222"
+
+SRC_SUBDIR="$W/src-subdir-en-haku"
+crear_staging_base "$SRC_SUBDIR"
+agregar_inventario_valido "$SRC_SUBDIR"
+KEY_SUBDIR="sk-prueba-subdir-8886"
+mkdir -p "$SRC_SUBDIR/haku-keys/subcarpeta"
+printf '{"apiKey": "%s"}\n' "$KEY_SUBDIR" > "$SRC_SUBDIR/haku-keys/subcarpeta/niri.json"
+esperar_rechazo "cifrar-secretos.sh" "$SRC_SUBDIR" "$AGEF" "subdirectorio dentro de haku-keys/" \
+    --esperado "haku-keys/subcarpeta" \
+    --prohibido "$KEY_SUBDIR" "sk-prueba-classic-personal-2222"
 
 echo "[9] Rechazo compartido también vía recifrar-interactivo.sh"
 esperar_rechazo "recifrar-interactivo.sh" "$SRC_DUP" "$AGEF" "recifrar: apiKey repetida" \

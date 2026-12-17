@@ -206,19 +206,21 @@ if [[ -d "$TMP_DIR/haku-keys" ]]; then
 fi
 
 # Retirar copias instaladas de usuarios cuyo archivo ya no está en el paquete
-for home_dir in "$SECRETS_HOME_ROOT"/*; do
-    [[ -d "$home_dir" ]] || continue
-    home_dir="${home_dir%/}"
-    if [[ "$home_dir" == "/etc/skel" || "$home_dir" == "${SECRETS_SKEL_DIR%/}" ]]; then
+while IFS=: read -r -u 3 u _ uid _ _ user_home _; do
+    [[ "$uid" =~ ^[0-9]+$ ]] || continue
+    if (( uid != 0 && (uid < 1000 || uid >= 60000) )); then
         continue
     fi
-    u="$(basename "$home_dir")"
-    installed="$home_dir/.config/haku-keys/$u.json"
+    user_home="${user_home%/}"
+    if [[ -z "$u" || -z "$user_home" || ! -d "$user_home" || "$user_home" == "/etc/skel" || "$user_home" == "${SECRETS_SKEL_DIR%/}" ]]; then
+        continue
+    fi
+    installed="$user_home/.config/haku-keys/$u.json"
     if [[ ! -f "$TMP_DIR/haku-keys/$u.json" ]] && sudo test -f "$installed"; then
         sudo rm -f "$installed"
         echo "   [✓] Inventario haku-keys retirado de: $installed"
     fi
-done
+done 3< <(getent passwd)
 
 # 4. Restaurar llaves y datos personales del usuario administrador
 PRIMARY_ADMIN="${SUDO_USER:-${USER:-rollo}}"

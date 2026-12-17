@@ -39,19 +39,24 @@ fallo() { echo "  [FALLO] $*"; FALLOS=$((FALLOS + 1)); }
 STUB_BIN="$W/bin"
 STATE_DIR="$W/state"
 HOME_ROOT="$W/home"
+CUSTOM_HOME="$W/custom-homes/customuser"
+ROOT_HOME="$W/root-home"
 SKEL_DIR="$W/skel"
 PASSWD_DB="$STATE_DIR/passwd.txt"
 SUDO_LOG="$STATE_DIR/sudo.log"
 
-mkdir -p "$STUB_BIN" "$STATE_DIR" "$HOME_ROOT"/{niri,niri-classic,nyxuri,rollo} "$SKEL_DIR"
+mkdir -p "$STUB_BIN" "$STATE_DIR" "$HOME_ROOT"/{niri,niri-classic,nyxuri,rollo} "$CUSTOM_HOME" "$ROOT_HOME" "$SKEL_DIR"
 : > "$SUDO_LOG"
 
 cat > "$PASSWD_DB" <<EOF
-root:x:0:0:root:/root:/bin/bash
+root:x:0:0:root:${ROOT_HOME}:/bin/bash
+daemon:x:2:2:daemon:/sbin:/usr/bin/nologin
 rollo:x:1000:1000:Admin:${HOME_ROOT}/rollo:/bin/bash
 niri:x:1002:1002:Niri:${HOME_ROOT}/niri:/bin/bash
 niri-classic:x:1003:1003:Niri Classic:${HOME_ROOT}/niri-classic:/bin/bash
 nyxuri:x:1005:1005:Nyxuri:${HOME_ROOT}/nyxuri:/bin/bash
+customuser:x:1010:1010:Custom User:${CUSTOM_HOME}:/bin/bash
+nobody:x:65534:65534:Nobody:/:/usr/bin/nologin
 EOF
 
 # --- Stubs ---
@@ -182,8 +187,9 @@ export SECRETS_SKEL_DIR="$SKEL_DIR"
 KEY_NIRI="sk-prueba-niri-trabajo-1111"
 KEY_CLASSIC="sk-prueba-classic-personal-2222"
 KEY_FANTASMA="sk-prueba-fantasma-inexistente-3333"
+KEY_CUSTOM="sk-prueba-custom-home-4444"
 
-# Staging falso con secretos existentes + haku-keys (niri, niri-classic, fantasma)
+# Staging falso con secretos existentes + haku-keys (niri, niri-classic, customuser, fantasma)
 SRC="$W/src"
 mkdir -p "$SRC"/{.ssh,gh,honcho,haku-keys}
 echo "ssh-key-prueba" > "$SRC/.ssh/id_ed25519"
@@ -226,6 +232,18 @@ cat > "$SRC/haku-keys/fantasma.json" <<JSON
 }
 JSON
 
+cat > "$SRC/haku-keys/customuser.json" <<JSON
+{
+  "infinitary-customuser": {
+    "usuario": "customuser",
+    "harness": "infinitary",
+    "apiKey": "$KEY_CUSTOM",
+    "cuentaFacturacion": "cuenta-custom",
+    "rotadaEl": "2026-12-16"
+  }
+}
+JSON
+
 AGEF="$W/secrets.tar.gz.age"
 bash "$S/cifrar-secretos.sh" "$SRC" "$AGEF" </dev/null >"$W/cifrar.log" 2>&1
 
@@ -239,8 +257,8 @@ else
 fi
 
 verificar_entrega_usuario() {
-    local u="$1" otro="$2" src_file="$3"
-    local dir="$HOME_ROOT/$u/.config/haku-keys"
+    local u="$1" otro="$2" src_file="$3" user_home="${4:-$HOME_ROOT/$1}"
+    local dir="$user_home/.config/haku-keys"
     local dst="$dir/$u.json"
 
     if [[ -d "$dir" ]]; then
@@ -298,6 +316,7 @@ verificar_entrega_usuario() {
 
 verificar_entrega_usuario "niri" "niri-classic" "$SRC/haku-keys/niri.json"
 verificar_entrega_usuario "niri-classic" "niri" "$SRC/haku-keys/niri-classic.json"
+verificar_entrega_usuario "customuser" "niri" "$SRC/haku-keys/customuser.json" "$CUSTOM_HOME"
 
 for sin_keys in "$HOME_ROOT/nyxuri" "$HOME_ROOT/rollo" "$SKEL_DIR"; do
     if [[ ! -e "$sin_keys/.config/haku-keys" ]]; then
@@ -307,9 +326,15 @@ for sin_keys in "$HOME_ROOT/nyxuri" "$HOME_ROOT/rollo" "$SKEL_DIR"; do
     fi
 done
 
-echo "[2] Secretos existentes (SSH, GitHub CLI, Honcho) siguen aprovisionándose igual"
+echo "[2] Secretos existentes (Rclone, SSH, GitHub CLI, Honcho) siguen aprovisionándose igual"
 for target in "$HOME_ROOT/niri" "$HOME_ROOT/niri-classic" "$HOME_ROOT/nyxuri" "$HOME_ROOT/rollo" "$SKEL_DIR"; do
     name="$(basename "$target")"
+    if [[ -L "$target/.config/rclone/rclone.conf" ]] \
+        && [[ "$(readlink "$target/.config/rclone/rclone.conf")" == "/etc/rclone/rclone.conf" ]]; then
+        ok "$name: enlace Rclone apunta a /etc/rclone/rclone.conf"
+    else
+        fallo "$name: enlace Rclone no apunta a /etc/rclone/rclone.conf"
+    fi
     if cmp -s "$SRC/.ssh/id_ed25519" "$target/.ssh/id_ed25519" \
         && [[ "$(stat -c '%a' "$target/.ssh/id_ed25519")" == "600" ]]; then
         ok "$name: SSH aprovisionado (600)"
@@ -355,7 +380,7 @@ else
     fallo "se creó archivo o carpeta inesperada para 'fantasma'"
 fi
 
-for key_prohibida in "$KEY_NIRI" "$KEY_CLASSIC" "$KEY_FANTASMA"; do
+for key_prohibida in "$KEY_NIRI" "$KEY_CLASSIC" "$KEY_FANTASMA" "$KEY_CUSTOM"; do
     if grep -Fq "$key_prohibida" "$LOG1"; then
         fallo "la salida de desbloqueo filtró el valor de key '$key_prohibida'"
     else
@@ -381,6 +406,7 @@ snapshot_arbol() {
 
 echo "[4] Idempotencia: segunda corrida deja archivos, hashes y permisos (600/700) idénticos"
 SNAP_HOME_1="$(snapshot_arbol "$HOME_ROOT")"
+SNAP_CUSTOM_1="$(snapshot_arbol "$CUSTOM_HOME")"
 SNAP_SKEL_1="$(snapshot_arbol "$SKEL_DIR")"
 LOG2="$W/desbloquear-2.log"
 : > "$SUDO_LOG"
@@ -392,19 +418,22 @@ else
 fi
 
 SNAP_HOME_2="$(snapshot_arbol "$HOME_ROOT")"
+SNAP_CUSTOM_2="$(snapshot_arbol "$CUSTOM_HOME")"
 SNAP_SKEL_2="$(snapshot_arbol "$SKEL_DIR")"
-if [[ "$SNAP_HOME_1" == "$SNAP_HOME_2" && "$SNAP_SKEL_1" == "$SNAP_SKEL_2" ]]; then
+if [[ "$SNAP_HOME_1" == "$SNAP_HOME_2" && "$SNAP_CUSTOM_1" == "$SNAP_CUSTOM_2" && "$SNAP_SKEL_1" == "$SNAP_SKEL_2" ]]; then
     ok "estado completo (archivos, hashes y permisos) idéntico tras segunda corrida"
 else
     fallo "el estado cambió tras la segunda corrida"
     diff -u <(printf '%s\n' "$SNAP_HOME_1") <(printf '%s\n' "$SNAP_HOME_2") || true
+    diff -u <(printf '%s\n' "$SNAP_CUSTOM_1") <(printf '%s\n' "$SNAP_CUSTOM_2") || true
     diff -u <(printf '%s\n' "$SNAP_SKEL_1") <(printf '%s\n' "$SNAP_SKEL_2") || true
 fi
 
 verificar_entrega_usuario "niri" "niri-classic" "$SRC/haku-keys/niri.json"
 verificar_entrega_usuario "niri-classic" "niri" "$SRC/haku-keys/niri-classic.json"
+verificar_entrega_usuario "customuser" "niri" "$SRC/haku-keys/customuser.json" "$CUSTOM_HOME"
 
-for key_prohibida in "$KEY_NIRI" "$KEY_CLASSIC" "$KEY_FANTASMA"; do
+for key_prohibida in "$KEY_NIRI" "$KEY_CLASSIC" "$KEY_FANTASMA" "$KEY_CUSTOM"; do
     if grep -Fq "$key_prohibida" "$LOG2"; then
         fallo "segunda corrida filtró el valor de key '$key_prohibida'"
     else
@@ -418,11 +447,13 @@ SKEL_DIR2="$W/skel-sin-keys"
 PASSWD_DB2="$STATE_DIR/passwd-sin-keys.txt"
 mkdir -p "$HOME_ROOT2"/{niri,niri-classic,nyxuri,rollo} "$SKEL_DIR2"
 cat > "$PASSWD_DB2" <<EOF
-root:x:0:0:root:/root:/bin/bash
+root:x:0:0:root:${ROOT_HOME}:/bin/bash
+daemon:x:2:2:daemon:/sbin:/usr/bin/nologin
 rollo:x:1000:1000:Admin:${HOME_ROOT2}/rollo:/bin/bash
 niri:x:1002:1002:Niri:${HOME_ROOT2}/niri:/bin/bash
 niri-classic:x:1003:1003:Niri Classic:${HOME_ROOT2}/niri-classic:/bin/bash
 nyxuri:x:1005:1005:Nyxuri:${HOME_ROOT2}/nyxuri:/bin/bash
+nobody:x:65534:65534:Nobody:/:/usr/bin/nologin
 EOF
 
 SRC_SIN="$W/src-sin-keys"
@@ -510,6 +541,7 @@ else
 fi
 
 verificar_entrega_usuario "niri" "niri-classic" "$SRC/haku-keys/niri.json"
+verificar_entrega_usuario "customuser" "niri" "$SRC/haku-keys/customuser.json" "$CUSTOM_HOME"
 
 echo "[8] Idempotencia tras retiro: segundo desbloqueo no falla ni altera nada"
 SNAP_RET_1="$(snapshot_arbol "$HOME_ROOT")"
@@ -528,7 +560,9 @@ else
     diff -u <(printf '%s\n' "$SNAP_RET_1") <(printf '%s\n' "$SNAP_RET_2") || true
 fi
 
-echo "[9] Retiro total: al eliminar toda la carpeta haku-keys/ del paquete, se borra también la copia instalada de niri"
+echo "[9] Retiro total: al eliminar toda la carpeta haku-keys/ del paquete, se borra también la copia instalada de niri y customuser"
+NOTA_CUSTOM="$CUSTOM_HOME/.config/haku-keys/nota-custom.txt"
+echo "archivo ajeno en custom home" > "$NOTA_CUSTOM"
 STAGING_RETIRO_TOTAL="$W/staging-retiro-total"
 bash "$S/desbloquear-secretos.sh" --export-staging "$STAGING_RETIRO_TOTAL" "$AGEF" </dev/null >"$W/export-retiro-total.log" 2>&1
 rm -rf "$STAGING_RETIRO_TOTAL/haku-keys"
@@ -548,13 +582,19 @@ else
     fallo "niri: copia instalada niri.json sigue existiendo tras retirar haku-keys/"
 fi
 
-if [[ -d "$HOME_ROOT/niri/.config/haku-keys" && -f "$NOTA_CLASSIC" ]]; then
-    ok "directorios .config/haku-keys y archivo hermano nota.txt permanecen intactos"
+if [[ ! -e "$CUSTOM_HOME/.config/haku-keys/customuser.json" ]]; then
+    ok "customuser: copia instalada customuser.json en home personalizado fue eliminada al retirar haku-keys/"
 else
-    fallo "se eliminó inesperadamente el directorio .config/haku-keys o nota.txt"
+    fallo "customuser: copia instalada customuser.json en home personalizado sigue existiendo tras retirar haku-keys/"
 fi
 
-for key_prohibida in "$KEY_NIRI" "$KEY_CLASSIC" "$KEY_FANTASMA"; do
+if [[ -d "$HOME_ROOT/niri/.config/haku-keys" && -f "$NOTA_CLASSIC" && -d "$CUSTOM_HOME/.config/haku-keys" && -f "$NOTA_CUSTOM" ]]; then
+    ok "directorios .config/haku-keys y archivos hermanos (nota.txt, nota-custom.txt) permanecen intactos"
+else
+    fallo "se eliminó inesperadamente algún directorio .config/haku-keys o archivo hermano"
+fi
+
+for key_prohibida in "$KEY_NIRI" "$KEY_CLASSIC" "$KEY_FANTASMA" "$KEY_CUSTOM"; do
     if grep -Fq "$key_prohibida" "$LOG_RET1" "$LOG_RET2" "$LOG_RET_TOTAL"; then
         fallo "salida de retiro filtró el valor de key '$key_prohibida'"
     else
